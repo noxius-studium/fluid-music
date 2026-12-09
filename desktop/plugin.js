@@ -6,7 +6,7 @@ import { jsx, jsxs } from 'react/jsx-runtime'
 const HOST_CONTRACT = {
   contractVersion: 2,
   sdk: '@hermes/plugin-sdk',
-  required: ['atom', 'useValue', 'host', 'ROUTES_AREA', 'STATUSBAR_AREAS.right'],
+  required: ['atom', 'useValue', 'host', 'ROUTES_AREA', 'STATUSBAR_AREAS.right', 'TITLEBAR_AREAS.right'],
   optional: {
     Button: 'plain-button fallback with the same actions',
     'host.navigate': 'navigation shortcuts degrade; in-pane view switching still works',
@@ -15,7 +15,7 @@ const HOST_CONTRACT = {
     'window.hermesDesktop.getEmbedHostOrigin': 'direct embed URL fallback',
     'window.Spotify.Player': 'in-plugin Spotify audio assessed as unsupported; Connect control remains',
   },
-  minimum: 'Namespace SDK exposing atom, useValue, host, ROUTES_AREA and STATUSBAR_AREAS.right; React createElement/hooks are stable platform imports.',
+  minimum: 'Namespace SDK exposing atom, useValue, host, ROUTES_AREA, STATUSBAR_AREAS.right and TITLEBAR_AREAS.right; React createElement/hooks are stable platform imports.',
   policy: 'Current/next/absent capability fixtures guard the declared doors. Unknown arbitrary future breaking releases are not guaranteed; an incompatible host gets a precise recovery surface, never silent data deletion or rewritten product scope.',
 }
 const resolveSdk = namespace => {
@@ -23,6 +23,7 @@ const resolveSdk = namespace => {
   const missing = []
   for (const name of ['atom', 'useValue', 'host', 'ROUTES_AREA']) if (sdk[name] == null) missing.push(name)
   if (sdk.STATUSBAR_AREAS?.right == null) missing.push('STATUSBAR_AREAS.right')
+  if (sdk.TITLEBAR_AREAS?.right == null) missing.push('TITLEBAR_AREAS.right')
 
   const optional = {
     button: typeof sdk.Button === 'function',
@@ -42,6 +43,7 @@ const useValue = SDK.useValue
 const host = SDK.host
 const ROUTES_AREA = SDK.ROUTES_AREA
 const STATUSBAR_RIGHT = SDK.STATUSBAR_AREAS?.right
+const TITLEBAR_RIGHT = SDK.TITLEBAR_AREAS?.right
 const Button = SDK.Button
 const HOST_NAVIGATE = SDK_OPTIONAL.navigate ? SDK.host.navigate.bind(SDK.host) : null
 
@@ -445,15 +447,16 @@ function parseYouTubePlayerMessage(value, expectedVideoId = '') {
   const videoId = safeText(info.videoData?.video_id)
   if (expectedVideoId && videoId && videoId !== expectedVideoId) return null
   const playerState = Number(info.playerState)
-  if (!Number.isInteger(playerState) || playerState < -1 || playerState > 5) return null
+  const hasPlayerState = Object.prototype.hasOwnProperty.call(info, 'playerState') && Number.isInteger(playerState) && playerState >= -1 && playerState <= 5
+  const hasPosition = Object.prototype.hasOwnProperty.call(info, 'currentTime') && Number.isFinite(Number(info.currentTime))
+  const hasDuration = Object.prototype.hasOwnProperty.call(info, 'duration') && Number.isFinite(Number(info.duration))
+  if (!hasPlayerState && !hasPosition && !hasDuration && !videoId) return null
   return {
     kind: 'state',
     videoId,
-    playerState,
-    playing: playerState === 1,
-    ended: playerState === 0,
-    positionMs: Math.max(0, Number(info.currentTime) || 0) * 1000,
-    durationMs: Math.max(0, Number(info.duration) || 0) * 1000
+    ...(hasPlayerState ? { playerState, playing: playerState === 1, ended: playerState === 0 } : {}),
+    ...(hasPosition ? { positionMs: Math.max(0, Number(info.currentTime)) * 1000 } : {}),
+    ...(hasDuration ? { durationMs: Math.max(0, Number(info.duration)) * 1000 } : {})
   }
 }
 
@@ -589,8 +592,9 @@ const RADIO_PRESETS = [
 ]
 /* PURE_FUNCTIONS_END */const CSS = `
 .fluid-status-surface{display:contents}
-.fluid-floating-player{position:fixed;z-index:100;height:60px;color:var(--ui-text-primary);font:inherit;pointer-events:auto}.fluid-floating-player *{box-sizing:border-box}.fluid-floating-bar{position:relative;z-index:2;width:100%;height:60px;display:flex;align-items:center;gap:8px;padding:0 9px 0 5px;border:1px solid color-mix(in srgb,var(--ui-accent) 36%,var(--ui-stroke-secondary));border-radius:10px;background:color-mix(in srgb,var(--ui-bg-elevated) 90%,var(--ui-accent));box-shadow:0 10px 30px color-mix(in srgb,var(--ui-bg-elevated) 70%,transparent);touch-action:none}.fluid-player-resize{position:absolute;z-index:6;left:-5px;top:10px;width:10px;height:40px;padding:0;border:0;background:transparent;cursor:ew-resize;touch-action:none}.fluid-player-resize::before{position:absolute;left:4px;top:8px;bottom:8px;width:1px;background:color-mix(in srgb,var(--ui-accent) 48%,var(--ui-stroke-secondary));content:''}.fluid-player-grip{width:15px;height:42px;flex:none;display:grid;grid-template-columns:repeat(2,3px);grid-auto-rows:3px;align-content:center;justify-content:center;gap:3px;border-radius:5px;color:var(--ui-text-tertiary);cursor:grab}.fluid-player-grip i{width:3px;height:3px;border-radius:50%;background:currentColor}.fluid-floating-art{width:40px;height:40px;flex:none;border:1px solid var(--ui-stroke-secondary);border-radius:7px;overflow:hidden;background:color-mix(in srgb,var(--ui-bg-elevated) 86%,var(--ui-accent));display:grid;place-items:center}.fluid-floating-art img{width:100%;height:100%;object-fit:cover}.fluid-now-playing{flex:1 1 0;min-width:0;overflow:hidden;display:grid;align-content:center;gap:2px;padding:0;border:0;background:transparent;color:var(--ui-text-primary);text-align:left;cursor:pointer}.fluid-now-playing strong,.fluid-now-playing small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fluid-now-playing strong{font-size:12px;font-weight:600}.fluid-now-playing small{color:var(--ui-text-secondary);font-size:10px}.fluid-floating-eq{height:14px;flex:none;display:flex;align-items:flex-end;gap:2px}.fluid-floating-eq i{display:block;width:2px;height:3px;border-radius:1px;background:var(--ui-accent)}.fluid-floating-eq[data-playing=true] i:nth-child(1){height:11px}.fluid-floating-eq[data-playing=true] i:nth-child(2){height:7px}.fluid-floating-eq[data-playing=true] i:nth-child(3){height:14px}.fluid-floating-eq[data-playing=true] i:nth-child(4){height:9px}.fluid-floating-actions{display:flex;align-items:center;gap:5px;flex:none;margin-left:auto}.fluid-floating-play{width:30px;height:30px;min-width:30px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--ui-accent);color:var(--ui-bg-elevated);cursor:pointer}.fluid-floating-play:disabled{cursor:default;opacity:.55}.fluid-overlay-toggle{height:30px;min-width:76px;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 8px;border:1px solid var(--ui-stroke-secondary);border-radius:5px;background:color-mix(in srgb,var(--ui-bg-elevated) 94%,var(--ui-text-primary));color:var(--ui-text-secondary);cursor:pointer}.fluid-overlay-toggle[aria-expanded=true]{border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 15%,var(--ui-bg-elevated));color:var(--ui-accent)}.fluid-floating-compact .fluid-floating-art,.fluid-floating-compact .fluid-now-playing small,.fluid-floating-compact .fluid-floating-eq,.fluid-floating-compact .fluid-overlay-toggle span:first-child{display:none}.fluid-floating-compact .fluid-now-playing{max-width:calc(100% - 90px)}.fluid-floating-compact .fluid-floating-bar{gap:5px;padding-right:6px}.fluid-floating-compact .fluid-overlay-toggle{min-width:30px;padding:0 6px}
-.fluid-floating-micro .fluid-now-playing strong{font-size:10px}.fluid-player-popup{position:absolute;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--ui-stroke-secondary);border-radius:10px;background:var(--ui-bg-elevated);color:var(--ui-text-primary);box-shadow:none}.fluid-popup-up{bottom:68px}.fluid-popup-down{top:68px}.fluid-popup-header{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-height:39px;padding:5px 8px;border-bottom:1px solid var(--ui-stroke-secondary)}.fluid-popup-actions{display:flex;gap:4px;flex:none}.fluid-popup-actions button{height:28px;min-width:0;padding:0 7px;border:0;border-radius:5px;background:transparent;color:var(--ui-text-secondary);font-size:10px;cursor:pointer}.fluid-popup-actions button:hover,.fluid-popup-actions button[aria-pressed=true]{background:color-mix(in srgb,var(--ui-accent) 12%,var(--ui-bg-elevated));color:var(--ui-text-primary)}.fluid-popup-body{min-height:0;overflow:auto;padding:0}.fluid-popup-body>.fluid-mini-player{container:mini / inline-size;--fm-panel:var(--ui-bg-elevated);--fm-soft:color-mix(in srgb,var(--ui-accent) 12%,var(--ui-bg-elevated));height:auto;min-height:0;max-height:none;background:transparent}.fluid-mini-empty{min-height:72px;margin:0!important;padding:16px 14px;align-items:center}.fluid-mini-empty .fluid-mini-title{font-size:15px;line-height:1.25}.fluid-floating-empty .fluid-floating-art{width:40px;height:40px}.fluid-floating-empty .fluid-now-playing small{display:none}.fluid-popup-body .fluid-mini-controls{display:grid;grid-template-columns:auto minmax(96px,1fr) auto;align-items:center;gap:8px;padding:7px 9px}.fluid-popup-body .fluid-mini-controls .fluid-player-controls{width:auto;gap:3px}.fluid-popup-body .fluid-mini-controls .fluid-player-controls>button{width:28px;height:28px;min-width:28px}.fluid-popup-body .fluid-mini-controls .fluid-player-controls>button:nth-child(2){width:32px;height:32px;min-width:32px}.fluid-popup-body .fluid-mini-controls>.fluid-volume,.fluid-popup-body .fluid-mini-controls>.fluid-mini-volume{width:auto}.fluid-popup-body .fluid-mini-controls>.fluid-mini-links{width:auto}.fluid-status-player{display:flex;align-items:center;gap:3px;max-width:min(430px,60vw);height:100%;font-size:10px}.fluid-status-title{max-width:150px;flex:1;min-width:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ui-text-primary)}.fluid-status-player button{height:18px;min-width:20px;padding:0 3px;border:0;border-radius:3px;background:transparent;color:var(--ui-text-secondary);font-size:9px;cursor:pointer}.fluid-status-player button:hover{background:var(--ui-bg-elevated);color:var(--ui-text-primary)}.fluid-status-mute{display:grid;place-items:center}.fluid-status-mute svg{width:12px;height:12px}.fluid-status-volume{width:72px;height:3px;accent-color:var(--ui-accent)}.fluid-status-undock{padding-inline:5px!important}@media(max-width:700px){.fluid-status-volume{width:48px}.fluid-status-title{max-width:90px}}
+.fluid-overlay-layer{position:fixed;inset:0;margin:0;padding:0;border:0;background:transparent;overflow:visible;pointer-events:none}.fluid-overlay-layer>.fluid-floating-player,.fluid-overlay-layer>.fluid-player-popup{pointer-events:auto}
+.fluid-floating-player{position:fixed;z-index:100;height:60px;margin:0;inset:auto;color:var(--ui-text-primary);font:inherit;pointer-events:auto}.fluid-floating-player *{box-sizing:border-box}.fluid-floating-bar{position:relative;z-index:2;width:100%;height:60px;display:flex;align-items:center;gap:8px;padding:0 9px 0 5px;border:1px solid color-mix(in srgb,var(--ui-accent) 36%,var(--ui-stroke-secondary));border-radius:10px;background:color-mix(in srgb,var(--ui-bg-elevated) 90%,var(--ui-accent));box-shadow:0 10px 30px color-mix(in srgb,var(--ui-bg-elevated) 70%,transparent);touch-action:none}.fluid-player-resize{position:absolute;z-index:6;left:-5px;top:10px;width:10px;height:40px;padding:0;border:0;background:transparent;cursor:ew-resize;touch-action:none}.fluid-player-resize::before{position:absolute;left:4px;top:8px;bottom:8px;width:1px;background:color-mix(in srgb,var(--ui-accent) 48%,var(--ui-stroke-secondary));content:''}.fluid-player-grip{width:15px;height:42px;flex:none;display:grid;grid-template-columns:repeat(2,3px);grid-auto-rows:3px;align-content:center;justify-content:center;gap:3px;border-radius:5px;color:var(--ui-text-tertiary);cursor:grab}.fluid-player-grip i{width:3px;height:3px;border-radius:50%;background:currentColor}.fluid-floating-art{width:40px;height:40px;flex:none;border:1px solid var(--ui-stroke-secondary);border-radius:7px;overflow:hidden;background:color-mix(in srgb,var(--ui-bg-elevated) 86%,var(--ui-accent));display:grid;place-items:center}.fluid-floating-art img{width:100%;height:100%;object-fit:cover}.fluid-now-playing{flex:1 1 0;min-width:0;overflow:hidden;display:grid;align-content:center;gap:2px;padding:0;border:0;background:transparent;color:var(--ui-text-primary);text-align:left;cursor:pointer}.fluid-now-playing strong,.fluid-now-playing small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fluid-now-playing strong{font-size:12px;font-weight:600}.fluid-now-playing small{color:var(--ui-text-secondary);font-size:10px}.fluid-scroll-title{display:block;min-width:0;overflow:hidden;white-space:nowrap}.fluid-title-track{display:block;width:max-content;min-width:100%}.fluid-scroll-title[data-scroll=true] .fluid-title-track{display:flex;gap:28px;animation:fluid-title-marquee 12s linear infinite}.fluid-scroll-title[data-scroll=true] .fluid-title-track>span{flex:none}@keyframes fluid-title-marquee{0%,14%{transform:translateX(0)}86%,100%{transform:translateX(calc(-50% - 14px))}}@media(prefers-reduced-motion:reduce){.fluid-scroll-title[data-scroll=true] .fluid-title-track{animation:none}}.fluid-floating-eq{height:14px;flex:none;display:flex;align-items:flex-end;gap:2px}.fluid-floating-eq i{display:block;width:2px;height:3px;border-radius:1px;background:var(--ui-accent)}.fluid-floating-eq[data-playing=true] i:nth-child(1){height:11px}.fluid-floating-eq[data-playing=true] i:nth-child(2){height:7px}.fluid-floating-eq[data-playing=true] i:nth-child(3){height:14px}.fluid-floating-eq[data-playing=true] i:nth-child(4){height:9px}.fluid-floating-actions{display:flex;align-items:center;gap:5px;flex:none;margin-left:auto}.fluid-floating-play{width:30px;height:30px;min-width:30px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--ui-accent);color:var(--ui-bg-elevated);cursor:pointer}.fluid-floating-play:disabled{cursor:default;opacity:.55}.fluid-overlay-toggle{height:30px;min-width:76px;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 8px;border:1px solid var(--ui-stroke-secondary);border-radius:5px;background:color-mix(in srgb,var(--ui-bg-elevated) 94%,var(--ui-text-primary));color:var(--ui-text-secondary);cursor:pointer}.fluid-overlay-toggle[aria-expanded=true]{border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 15%,var(--ui-bg-elevated));color:var(--ui-accent)}.fluid-floating-compact .fluid-floating-art,.fluid-floating-compact .fluid-now-playing small,.fluid-floating-compact .fluid-floating-eq,.fluid-floating-compact .fluid-overlay-toggle span:first-child{display:none}.fluid-floating-compact .fluid-now-playing{max-width:calc(100% - 90px)}.fluid-floating-compact .fluid-floating-bar{gap:5px;padding-right:6px}.fluid-floating-compact .fluid-overlay-toggle{min-width:30px;padding:0 6px}
+.fluid-floating-micro .fluid-now-playing strong{font-size:10px}.fluid-player-popup{position:fixed;display:flex;flex-direction:column;overflow:hidden;inset:auto;margin:0;border:1px solid var(--ui-stroke-secondary);border-radius:10px;background:var(--ui-bg-elevated);color:var(--ui-text-primary);box-shadow:none}.fluid-player-popup[data-open=false]{opacity:0;pointer-events:none}.fluid-popup-header{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-height:39px;padding:5px 8px;border-bottom:1px solid var(--ui-stroke-secondary)}.fluid-popup-actions{display:flex;gap:4px;flex:none}.fluid-popup-actions button{height:28px;min-width:0;padding:0 7px;border:0;border-radius:5px;background:transparent;color:var(--ui-text-secondary);font-size:10px;cursor:pointer}.fluid-popup-actions button:hover,.fluid-popup-actions button[aria-pressed=true]{background:color-mix(in srgb,var(--ui-accent) 12%,var(--ui-bg-elevated));color:var(--ui-text-primary)}.fluid-popup-body{min-height:0;overflow:auto;padding:0}.fluid-popup-body>.fluid-mini-player{container:mini / inline-size;--fm-panel:var(--ui-bg-elevated);--fm-soft:color-mix(in srgb,var(--ui-accent) 12%,var(--ui-bg-elevated));height:auto;min-height:0;max-height:none;background:transparent}.fluid-mini-empty{min-height:72px;margin:0!important;padding:16px 14px;align-items:center}.fluid-mini-empty .fluid-mini-title{font-size:15px;line-height:1.25}.fluid-floating-empty .fluid-floating-art{width:40px;height:40px}.fluid-floating-empty .fluid-now-playing small{display:none}.fluid-popup-body .fluid-mini-controls{display:grid;grid-template-columns:auto minmax(96px,1fr) auto;align-items:center;gap:8px;padding:7px 9px}.fluid-popup-body .fluid-mini-controls .fluid-player-controls{width:auto;gap:3px}.fluid-popup-body .fluid-mini-controls .fluid-player-controls>button{width:28px;height:28px;min-width:28px}.fluid-popup-body .fluid-mini-controls .fluid-player-controls>button:nth-child(2){width:32px;height:32px;min-width:32px}.fluid-popup-body .fluid-mini-controls>.fluid-volume,.fluid-popup-body .fluid-mini-controls>.fluid-mini-volume{width:auto}.fluid-popup-body .fluid-mini-controls>.fluid-mini-links{width:auto}.fluid-status-player{display:flex;align-items:center;gap:3px;max-width:min(430px,60vw);height:100%;font-size:10px}.fluid-status-title{max-width:150px;flex:1;min-width:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ui-text-primary)}.fluid-status-player button{height:18px;min-width:20px;padding:0 3px;border:0;border-radius:3px;background:transparent;color:var(--ui-text-secondary);font-size:9px;cursor:pointer}.fluid-status-player button:hover{background:var(--ui-bg-elevated);color:var(--ui-text-primary)}.fluid-status-mute{display:grid;place-items:center}.fluid-status-mute svg{width:12px;height:12px}.fluid-status-volume{width:72px;height:3px;accent-color:var(--ui-accent)}.fluid-status-undock{padding-inline:5px!important}@media(max-width:700px){.fluid-status-volume{width:48px}.fluid-status-title{max-width:90px}}
 
 .fluid-root,.fluid-dialog,.fluid-mini-player{--fm-panel:var(--ui-bg-secondary);--fm-soft:color-mix(in srgb,var(--ui-accent) 9%,transparent);--fm-line:var(--ui-stroke-secondary);color:var(--ui-text-primary);font-family:inherit;font-size:13px;line-height:1.5}
 .fluid-root{container:fluid / inline-size;height:100%;min-height:0;min-width:0}.fluid-app{height:100%;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:transparent;overflow:hidden}.fluid-root *,.fluid-dialog *,.fluid-mini-player *{box-sizing:border-box}.fluid-root button,.fluid-root input,.fluid-root textarea,.fluid-root select,.fluid-dialog input,.fluid-dialog textarea,.fluid-dialog select{font:inherit}.fluid-root :focus-visible,.fluid-dialog :focus-visible,.fluid-mini-player :focus-visible{outline:2px solid var(--ui-accent);outline-offset:3px}
@@ -645,7 +649,7 @@ const RADIO_PRESETS = [
 .fluid-youtube-frame-wrap{min-height:200px}
 .fluid-youtube-frame{min-width:200px;min-height:200px}
 .fluid-mini-expand-note{display:none;margin:0;padding:6px 8px;border-left:2px solid var(--ui-accent);background:var(--fm-soft);color:var(--ui-text-secondary);font-size:10px;line-height:1.5}
-.fluid-youtube-stage{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:4px;min-height:0;min-width:0}.fluid-video-hidden .fluid-youtube-frame-wrap{display:none}.fluid-video-hidden .fluid-mini-expand-note{display:none}.fluid-video-toggle{justify-self:end;border:1px solid var(--fm-line);background:var(--fm-panel);color:var(--ui-text-primary);border-radius:5px;padding:3px 9px;font-size:10px;cursor:pointer}.fluid-video-toggle[aria-pressed="true"]{background:var(--fm-soft)}
+.fluid-youtube-stage{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:4px;min-height:0;min-width:0}.fluid-video-hidden .fluid-youtube-frame-wrap{position:fixed;left:-200vw;top:0;width:400px;height:225px;min-width:400px;min-height:225px;opacity:0;pointer-events:none}.fluid-video-hidden .fluid-mini-expand-note{display:none}.fluid-video-toggle{justify-self:end;border:1px solid var(--fm-line);background:var(--fm-panel);color:var(--ui-text-primary);border-radius:5px;padding:3px 9px;font-size:10px;cursor:pointer}.fluid-video-toggle[aria-pressed="true"]{background:var(--fm-soft)}
 .fluid-setting-block{margin-top:16px;padding-top:14px;border-top:1px solid var(--fm-line)}.fluid-setting-block .fluid-section-title{margin:0 0 6px}.fluid-setting-block .fluid-section-copy{margin:0 0 10px;color:var(--ui-text-secondary);font-size:11px;line-height:1.5}.fluid-inline-field{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fluid-inline-field input[type="text"]{flex:1 1 220px;min-width:0;padding:7px 9px;border:1px solid var(--fm-line);border-radius:5px;background:var(--ui-bg-secondary);color:var(--ui-text-primary)}
 @container mini (max-height:359px){.fluid-mini-expand-note{display:block}}
 @container mini (max-height:240px){.fluid-mini-summary{gap:8px;margin-bottom:8px}.fluid-mini-summary .fluid-mini-art{width:40px;height:40px}.fluid-mini-summary .fluid-mini-art>svg{width:20px;height:20px}.fluid-mini-summary .fluid-mini-title{font-size:13px;-webkit-line-clamp:1}.fluid-mini-summary .fluid-mini-subtitle{display:none}.fluid-mini-body>.fluid-player-progress{margin:4px 0 0}.fluid-mini-body>.fluid-player-hint{margin:3px 0 0}.fluid-mini-body>.fluid-notice{margin:4px 0 0;padding:5px 6px}}
@@ -741,7 +745,6 @@ function createController(ctx, hostCapabilities = {}) {
   const toggleOverlay = () => setOverlayOpen(!overlayOpen.get())
   const setOverlayDocked = value => {
     overlayDocked.set(Boolean(value))
-    if (overlayDocked.get()) overlayOpen.set(false)
     persistOverlay()
     return overlayDocked.get()
   }
@@ -1505,6 +1508,7 @@ function createController(ctx, hostCapabilities = {}) {
     }
     if (item.source === 'youtube') {
       armYouTubeQueueGuard(item, token)
+      toggleYouTubeVideo(true)
       youtubeEngine = 'embed'
       watchAttempts = 0
       youtube.set({ status: 'ready', engine: 'embed', watchUnavailable: false, url: item.url, title: item.title, subtitle: item.subtitle, artwork: item.artwork, durationMs: item.durationMs, playing: false, ended: false, error: '', reason: '', reloadToken: Number(youtube.get().reloadToken) || 0, item })
@@ -2153,12 +2157,19 @@ function createController(ctx, hostCapabilities = {}) {
       return true
     }
     if (state.kind !== 'state') return false
-    youtube.set({ ...youtube.get(), playing: Boolean(state.playing), ended: Boolean(state.ended) })
-    if (state.playing) recordHealth('youtube', 'ready', 'YouTube player reporting playback.')
-    progress.set({ positionMs: Math.max(0, Number(state.positionMs) || 0), durationMs: Math.max(0, Number(state.durationMs) || 0) })
+    const previousYouTube = youtube.get()
+    const hasPlaying = typeof state.playing === 'boolean'
+    const nextPlaying = hasPlaying ? state.playing : Boolean(previousYouTube.playing)
+    youtube.set({ ...previousYouTube, playing: nextPlaying, ended: state.ended === true })
+    if (nextPlaying) recordHealth('youtube', 'ready', 'YouTube player reporting playback.')
+    const previousProgress = progress.get()
+    progress.set({
+      positionMs: Number.isFinite(Number(state.positionMs)) ? Math.max(0, Number(state.positionMs)) : previousProgress.positionMs,
+      durationMs: Number.isFinite(Number(state.durationMs)) ? Math.max(0, Number(state.durationMs)) : previousProgress.durationMs,
+    })
     saveResumePosition(false)
-    status.set(state.playing ? 'playing' : 'paused')
-    if (state.playing && !youtubeHistoryRecorded) {
+    if (hasPlaying) status.set(nextPlaying ? 'playing' : 'paused')
+    if (nextPlaying && !youtubeHistoryRecorded) {
       youtubeHistoryRecorded = true
       recordHistory(item)
     }
@@ -3343,6 +3354,34 @@ function MediaTile({ controller, item, onOpen }) {
     ),
   )
 }
+function VolumeRange({ controller, className = 'fluid-range', label = 'Player volume' }) {
+  const volume = useValue(controller.volume)
+  const [draft, setDraft] = useState(null)
+  const adjusting = useRef(false)
+  const value = draft ?? Math.round(volume * 100)
+  const begin = event => {
+    event.stopPropagation()
+    adjusting.current = true
+    setDraft(Math.round(volume * 100))
+  }
+  const change = event => {
+    const next = Math.max(0, Math.min(100, Number(event.currentTarget.value) || 0))
+    if (adjusting.current) setDraft(next)
+    controller.setVolume(next / 100)
+  }
+  const end = event => {
+    event?.stopPropagation?.()
+    adjusting.current = false
+    setDraft(null)
+  }
+  return h('input', {
+    className,
+    type: 'range', min: 0, max: 100, step: 1, value,
+    onPointerDown: begin, onChange: change, onPointerUp: end, onPointerCancel: end, onBlur: end,
+    'aria-label': label,
+    'aria-valuetext': `${value} percent`,
+  })
+}
 function VolumeControl({ controller, compact = false }) {
   const volume = useValue(controller.volume)
   return h(
@@ -3356,17 +3395,7 @@ function VolumeControl({ controller, compact = false }) {
       label: volume === 0 ? 'Unmute' : 'Mute',
       onClick: () => controller.toggleMute(),
     }),
-    h('input', {
-      className: 'fluid-range',
-      type: 'range',
-      min: 0,
-      max: 100,
-      step: 1,
-      value: Math.round(volume * 100),
-      onChange: (event) => controller.setVolume(Number(event.target.value) / 100),
-      'aria-label': compact ? 'Status bar volume' : 'Player volume',
-      'aria-valuetext': `${Math.round(volume * 100)} percent`,
-    }),
+    h(VolumeRange, { controller, label: compact ? 'Status bar volume' : 'Player volume' }),
     h('output', { className: 'fluid-volume-value' }, `${Math.round(volume * 100)}%`),
   )
 }
@@ -5276,6 +5305,7 @@ function YouTubeTransport({ controller, frameRef, item }) {
   const [playing, setPlaying] = useState(false)
   const [ready, setReady] = useState(false)
   const readyRef = useRef(false)
+  const progressRef = useRef({ positionMs: 0, at: 0 })
   const videoId = safeText(item?.id).replace(/^youtube:/, '')
   // Commands are bound to actual player readiness and the frame's real origin;
   // an issued message is an acknowledgement request, not proof of playback.
@@ -5305,7 +5335,18 @@ function YouTubeTransport({ controller, frameRef, item }) {
         send('setVolume', [Math.round(clampVolume(controller.volume.get()) * 100)])
         return
       }
-      if (parsed.kind === 'state') setPlaying(parsed.playing)
+      if (parsed.kind === 'state') {
+        if (!readyRef.current) {
+          readyRef.current = true
+          setReady(true)
+        }
+        if (typeof parsed.playing !== 'boolean' && Number.isFinite(parsed.positionMs)) {
+          const now = performance.now()
+          if (parsed.positionMs > progressRef.current.positionMs + 100 && now - progressRef.current.at < 2_000) parsed.playing = true
+          progressRef.current = { positionMs: parsed.positionMs, at: now }
+        }
+        if (typeof parsed.playing === 'boolean') setPlaying(parsed.playing)
+      }
       controller.reportYouTubeState({ ...parsed, engine: 'embed' })
     }
     window.addEventListener('message', receive)
@@ -5358,9 +5399,6 @@ function MiniPlayer({ controller }) {
   const youtubeState = useValue(controller.youtube)
   const videoHidden = useValue(controller.youtubeVideoHidden)
   const item = queue[at]
-  useEffect(() => {
-    if (item?.source === 'youtube') controller.toggleYouTubeVideo(true)
-  }, [controller, item?.id, item?.source])
   const capabilities = mediaCapabilities(item)
   const display = item?.source === 'spotify' && spotify.title
     ? { ...item, title: spotify.title, subtitle: spotify.subtitle, artwork: spotify.artwork }
@@ -5822,8 +5860,51 @@ function openMediaView(controller, view) {
   HOST_NAVIGATE?.(ROUTE)
 }
 
+function ScrollingTitle({ text, className = '', strong = false }) {
+  const value = safeText(text, 'Nothing playing')
+  const scroll = value.length > 24
+  const tag = strong ? 'strong' : 'span'
+  return h(tag, { className: `${className} fluid-scroll-title`.trim(), title: value, 'data-scroll': scroll ? 'true' : undefined },
+    h('span', { className: 'fluid-title-track' },
+      h('span', {}, value),
+      scroll && h('span', { 'aria-hidden': true }, value)))
+}
+
+function useTopLayerNode() {
+  const [node, setNode] = useState(null)
+  useEffect(() => {
+    if (!node) return undefined
+    const hiddenOwners = []
+    for (let owner = node.parentElement; owner && owner !== document.body; owner = owner.parentElement) {
+      if (getComputedStyle(owner).display !== 'none') continue
+      hiddenOwners.push({ owner, value: owner.style.getPropertyValue('display'), priority: owner.style.getPropertyPriority('display') })
+      owner.style.setProperty('display', 'contents', 'important')
+    }
+    const restoreOwners = () => hiddenOwners.forEach(({ owner, value, priority }) => {
+      if (value) owner.style.setProperty('display', value, priority)
+      else owner.style.removeProperty('display')
+    })
+    if (!node.showPopover) return () => {
+      restoreOwners()
+    }
+    try {
+      if (!node.matches(':popover-open')) node.showPopover()
+    } catch {
+      node.removeAttribute('popover')
+    }
+    return () => {
+      try {
+        if (node.matches(':popover-open')) node.hidePopover()
+      } catch {}
+      restoreOwners()
+    }
+  }, [node])
+  return [node, setNode]
+}
+
 function DockedStatusPlayer({ controller }) {
   const docked = useValue(controller.overlayDocked)
+  const opened = useValue(controller.overlayOpen)
   const queue = useValue(controller.queue)
   const at = useValue(controller.index)
   const status = useValue(controller.status)
@@ -5834,17 +5915,17 @@ function DockedStatusPlayer({ controller }) {
   const playing = ['playing', 'loading'].includes(status)
   if (!docked) return null
   return h('div', { className: 'fluid-status-player', 'aria-label': 'FluidMusic controls' },
-    h('span', { className: 'fluid-status-title', title }, title),
+    h(ScrollingTitle, { className: 'fluid-status-title', text: title }),
     h(Action, { compact: true, kind: playing ? 'pause' : 'play', label: playing ? 'Pause' : 'Play', disabled: !mediaCapabilities(item).play, onClick: () => void controller.toggle() }),
     h(Action, { compact: true, kind: 'next', label: 'Next', disabled: !mediaCapabilities(item).next, onClick: () => void controller.next() }),
     h('button', { type: 'button', className: 'fluid-status-mute', onClick: () => controller.toggleMute(), 'aria-label': volume > 0 ? 'Mute' : 'Unmute' }, h(Icon, { kind: volume > 0 ? 'volume' : 'mute' })),
-    h('input', { className: 'fluid-status-volume', type: 'range', min: 0, max: 1, step: .01, value: volume, onChange: event => controller.setVolume(event.target.value), 'aria-label': 'FluidMusic volume' }),
+    h(VolumeRange, { controller, className: 'fluid-status-volume', label: 'FluidMusic volume' }),
+    h('button', { type: 'button', className: 'fluid-status-controls', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened, 'aria-label': opened ? 'Close FluidMusic controls' : 'Open FluidMusic controls' }, 'Controls'),
     h('button', { type: 'button', className: 'fluid-status-undock', onClick: () => controller.setOverlayDocked(false), 'aria-label': 'Undock FluidMusic' }, 'Undock'))
 }
 
 function FloatingPlayerOverlay({ controller }) {
   const docked = useValue(controller.overlayDocked)
-  const pinned = useValue(controller.overlayPinned)
   const opened = useValue(controller.overlayOpen)
   const width = useValue(controller.overlayWidth)
   const storedPosition = useValue(controller.overlayPosition)
@@ -5857,10 +5938,12 @@ function FloatingPlayerOverlay({ controller }) {
   const display = item?.source === 'spotify' && spotify.title
     ? { ...item, title: spotify.title, subtitle: spotify.subtitle, artwork: spotify.artwork }
     : item
-  const rootRef = useRef(null)
+  const [draftPosition, setDraftPosition] = useState(null)
+  const [draftWidth, setDraftWidth] = useState(null)
   const dragRef = useRef(null)
   const resizeRef = useRef(null)
-  const rect = overlayRect(storedPosition, width)
+  const effectiveWidth = draftWidth ?? width
+  const rect = overlayRect(draftPosition ?? storedPosition, effectiveWidth)
 
   useEffect(() => {
     const next = overlayRect(storedPosition, width)
@@ -5870,11 +5953,100 @@ function FloatingPlayerOverlay({ controller }) {
     return () => window.removeEventListener('resize', resize)
   }, [controller, storedPosition?.x, storedPosition?.y, width])
 
+  if (docked) return null
+  const beginDrag = event => {
+    if (event.button !== 0 || event.target.closest('button,input,a,[data-overlay-no-drag]')) return
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, rect }
+    event.preventDefault()
+  }
+  const moveDrag = event => {
+    const start = dragRef.current
+    if (!start || event.pointerId !== start.id) return
+    const next = overlayRect({ x: start.rect.x + event.clientX - start.x, y: start.rect.y + event.clientY - start.y }, effectiveWidth)
+    start.current = next
+    setDraftPosition(next)
+  }
+  const endDrag = event => {
+    const start = dragRef.current
+    if (!start || event.pointerId !== start.id) return
+    dragRef.current = null
+    if (start.current) controller.setOverlayPosition(start.current)
+    setDraftPosition(null)
+    event.currentTarget.releasePointerCapture?.(event.pointerId)
+  }
+  const beginResize = event => {
+    if (event.button !== 0) return
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    resizeRef.current = { id: event.pointerId, x: event.clientX, width: effectiveWidth, right: rect.x + effectiveWidth, y: rect.y }
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  const moveResize = event => {
+    const start = resizeRef.current
+    if (!start || event.pointerId !== start.id) return
+    const nextWidth = Math.max(160, Math.min(400, start.width + start.x - event.clientX))
+    const nextPosition = overlayRect({ x: start.right - nextWidth, y: start.y }, nextWidth)
+    start.currentWidth = nextWidth
+    start.currentPosition = nextPosition
+    setDraftWidth(nextWidth)
+    setDraftPosition(nextPosition)
+  }
+  const endResize = event => {
+    const start = resizeRef.current
+    if (!start || event.pointerId !== start.id) return
+    resizeRef.current = null
+    if (start.currentWidth != null) controller.setOverlayWidth(start.currentWidth)
+    if (start.currentPosition) controller.setOverlayPosition(start.currentPosition)
+    setDraftWidth(null)
+    setDraftPosition(null)
+    event.currentTarget.releasePointerCapture?.(event.pointerId)
+  }
+  return h('section', {
+    className: `fluid-floating-player${effectiveWidth < 285 ? ' fluid-floating-compact' : ''}${effectiveWidth < 205 ? ' fluid-floating-micro' : ''}${item ? '' : ' fluid-floating-empty'}`,
+    style: { width: `${effectiveWidth}px`, left: `${rect.x}px`, top: `${rect.y}px` },
+    'aria-label': 'FluidMusic floating player',
+  },
+    h('button', { type: 'button', className: 'fluid-player-resize', onPointerDown: beginResize, onPointerMove: moveResize, onPointerUp: endResize, onPointerCancel: endResize, 'aria-label': 'Resize FluidMusic player' }),
+    h('div', { className: 'fluid-floating-bar', onPointerDown: beginDrag, onPointerMove: moveDrag, onPointerUp: endDrag, onPointerCancel: endDrag },
+      h('span', { className: 'fluid-player-grip', 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i'), h('i'), h('i')),
+      h(Artwork, { item: display, className: 'fluid-floating-art' }),
+      h('button', { type: 'button', className: 'fluid-now-playing', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened },
+        h(ScrollingTitle, { strong: true, text: display?.title || 'Nothing playing' }),
+        (display?.subtitle || item) && h('small', {}, display?.subtitle || sourceLabel(item))),
+      h('span', { className: 'fluid-floating-eq', 'data-playing': playing, 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i')),
+      h('div', { className: 'fluid-floating-actions' },
+        h('button', { type: 'button', className: 'fluid-floating-play', 'data-overlay-no-drag': '', disabled: !mediaCapabilities(item).play, onClick: () => void controller.toggle(), 'aria-label': playing ? 'Pause' : 'Play', title: playing ? 'Pause' : 'Play' }, h(Icon, { kind: playing ? 'pause' : 'play' })),
+        h('button', { type: 'button', className: 'fluid-overlay-toggle', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened, 'aria-label': opened ? 'Close FluidMusic controls' : 'Open FluidMusic controls' }, h('span', {}, 'Controls'), h('span', { 'aria-hidden': true }, opened ? '▾' : '▴')))),
+  )
+}
+
+function PersistentPlayerPanel({ controller }) {
+  const docked = useValue(controller.overlayDocked)
+  const pinned = useValue(controller.overlayPinned)
+  const opened = useValue(controller.overlayOpen)
+  const width = useValue(controller.overlayWidth)
+  const storedPosition = useValue(controller.overlayPosition)
+  const panelRef = useRef(null)
+  const viewportWidth = typeof window === 'undefined' ? 1280 : window.innerWidth
+  const viewportHeight = typeof window === 'undefined' ? 800 : window.innerHeight
+  const popupWidth = Math.min(400, viewportWidth - 16)
+  const rect = overlayRect(storedPosition, width)
+  const openUp = rect.y >= 280
+  const popupX = Math.max(8, Math.min(viewportWidth - popupWidth - 8, rect.x + width - popupWidth))
+  const visibleStyle = docked
+    ? { width: `${popupWidth}px`, right: '8px', bottom: '38px', maxHeight: `${Math.max(180, viewportHeight - 54)}px` }
+    : openUp
+      ? { width: `${popupWidth}px`, left: `${popupX}px`, bottom: `${viewportHeight - rect.y + 8}px`, maxHeight: `${Math.max(180, rect.y - 8)}px` }
+      : { width: `${popupWidth}px`, left: `${popupX}px`, top: `${rect.y + 68}px`, maxHeight: `${Math.max(180, viewportHeight - rect.y - 76)}px` }
+  const hiddenStyle = { width: `${popupWidth}px`, left: '-200vw', top: '0px', maxHeight: `${Math.max(360, viewportHeight - 16)}px` }
+
   useEffect(() => {
     if (!opened || pinned) return undefined
     const dismiss = event => {
       if (event.type === 'keydown' && event.key !== 'Escape') return
-      if (event.type === 'pointerdown' && rootRef.current?.contains(event.target)) return
+      const target = event.target
+      if (event.type === 'pointerdown' && (panelRef.current?.contains(target) || (target instanceof Element && target.closest('.fluid-floating-player,.fluid-status-player')))) return
       controller.setOverlayOpen(false)
     }
     document.addEventListener('keydown', dismiss)
@@ -5885,86 +6057,33 @@ function FloatingPlayerOverlay({ controller }) {
     }
   }, [opened, pinned, controller])
 
-  if (docked) return null
-  const popupWidth = Math.min(400, (typeof window === 'undefined' ? 424 : window.innerWidth) - 16)
-  const popupLeft = Math.max(8, Math.min((typeof window === 'undefined' ? 1280 : window.innerWidth) - popupWidth - 8, rect.x + width - popupWidth)) - rect.x
-  const openUp = rect.y >= 280
-  const popupMaxHeight = Math.max(180, openUp ? rect.y - 8 : (typeof window === 'undefined' ? 800 : window.innerHeight) - rect.y - 68)
-  const beginDrag = event => {
-    if (event.button !== 0 || event.target.closest('button,input,a,[data-overlay-no-drag]')) return
-    event.currentTarget.setPointerCapture?.(event.pointerId)
-    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, rect }
-    event.preventDefault()
-  }
-  const moveDrag = event => {
-    const start = dragRef.current
-    if (!start || event.pointerId !== start.id) return
-    controller.setOverlayPosition(overlayRect({ x: start.rect.x + event.clientX - start.x, y: start.rect.y + event.clientY - start.y }, width))
-  }
-  const endDrag = event => {
-    if (!dragRef.current || event.pointerId !== dragRef.current.id) return
-    dragRef.current = null
-    event.currentTarget.releasePointerCapture?.(event.pointerId)
-  }
-  const beginResize = event => {
-    if (event.button !== 0) return
-    event.currentTarget.setPointerCapture?.(event.pointerId)
-    resizeRef.current = { id: event.pointerId, x: event.clientX, width, right: rect.x + width, y: rect.y }
-    event.preventDefault()
-    event.stopPropagation()
-  }
-  const moveResize = event => {
-    const start = resizeRef.current
-    if (!start || event.pointerId !== start.id) return
-    const nextWidth = Math.max(160, Math.min(400, start.width + start.x - event.clientX))
-    controller.setOverlayWidth(nextWidth)
-    controller.setOverlayPosition(overlayRect({ x: start.right - nextWidth, y: start.y }, nextWidth))
-  }
-  const endResize = event => {
-    if (!resizeRef.current || event.pointerId !== resizeRef.current.id) return
-    resizeRef.current = null
-    event.currentTarget.releasePointerCapture?.(event.pointerId)
-  }
-  const dock = async () => {
-    if (item?.source === 'youtube' && playing) await controller.toggle()
-    controller.setOverlayDocked(true)
-  }
-
   return h('section', {
-    ref: rootRef,
-    className: `fluid-floating-player${width < 285 ? ' fluid-floating-compact' : ''}${width < 205 ? ' fluid-floating-micro' : ''}${item ? '' : ' fluid-floating-empty'}`,
-    style: { width: `${width}px`, left: `${rect.x}px`, top: `${rect.y}px` },
-    'aria-label': 'FluidMusic floating player',
+    ref: panelRef,
+    className: 'fluid-player-popup',
+    'data-open': opened ? 'true' : 'false',
+    style: opened ? visibleStyle : hiddenStyle,
+    role: opened ? 'dialog' : undefined,
+    'aria-label': opened ? 'FluidMusic Now Playing' : undefined,
+    'aria-hidden': opened ? undefined : 'true',
   },
-    h('button', { type: 'button', className: 'fluid-player-resize', onPointerDown: beginResize, onPointerMove: moveResize, onPointerUp: endResize, onPointerCancel: endResize, 'aria-label': 'Resize FluidMusic player' }),
-    h('div', { className: 'fluid-floating-bar', onPointerDown: beginDrag, onPointerMove: moveDrag, onPointerUp: endDrag, onPointerCancel: endDrag },
-      h('span', { className: 'fluid-player-grip', 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i'), h('i'), h('i')),
-      h(Artwork, { item: display, className: 'fluid-floating-art' }),
-      h('button', { type: 'button', className: 'fluid-now-playing', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened },
-        h('strong', {}, display?.title || 'Nothing playing'),
-        (display?.subtitle || item) && h('small', {}, display?.subtitle || sourceLabel(item))),
-      h('span', { className: 'fluid-floating-eq', 'data-playing': playing, 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i')),
-      h('div', { className: 'fluid-floating-actions' },
-        h('button', { type: 'button', className: 'fluid-floating-play', 'data-overlay-no-drag': '', disabled: !mediaCapabilities(item).play, onClick: () => void controller.toggle(), 'aria-label': playing ? 'Pause' : 'Play', title: playing ? 'Pause' : 'Play' }, h(Icon, { kind: playing ? 'pause' : 'play' })),
-        h('button', { type: 'button', className: 'fluid-overlay-toggle', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened, 'aria-label': opened ? 'Close FluidMusic controls' : 'Open FluidMusic controls' }, h('span', {}, 'Controls'), h('span', { 'aria-hidden': true }, opened ? '▾' : '▴')))),
-    opened && h('div', {
-      className: `fluid-player-popup ${openUp ? 'fluid-popup-up' : 'fluid-popup-down'}`,
-      style: { width: `${popupWidth}px`, left: `${popupLeft}px`, maxHeight: `${popupMaxHeight}px` },
-      role: 'dialog', 'aria-label': 'FluidMusic Now Playing',
-    },
-      h('header', { className: 'fluid-popup-header', 'aria-label': 'FluidMusic destinations' },
-        h('div', { className: 'fluid-popup-actions' },
-          [['queue', 'Queue'], ['browse', 'Media'], ['settings', 'Settings']].map(([view, label]) => h('button', { type: 'button', key: view, onClick: () => openMediaView(controller, view) }, label)),
-          h('button', { type: 'button', onClick: () => void dock() }, 'Dock'),
-          h('button', { type: 'button', 'aria-pressed': pinned, onClick: () => controller.setOverlayPinned(!pinned) }, pinned ? 'Pinned' : 'Pin'))),
-      h('div', { className: 'fluid-popup-body' }, h(MiniPlayer, { controller }))),
+    h('header', { className: 'fluid-popup-header', 'aria-label': 'FluidMusic destinations' },
+      h('div', { className: 'fluid-popup-actions' },
+        [['queue', 'Queue'], ['browse', 'Media'], ['settings', 'Settings']].map(([view, label]) => h('button', { type: 'button', key: view, onClick: () => openMediaView(controller, view) }, label)),
+        h('button', { type: 'button', onClick: () => controller.setOverlayDocked(!docked) }, docked ? 'Undock' : 'Dock'),
+        h('button', { type: 'button', 'aria-pressed': pinned, onClick: () => controller.setOverlayPinned(!pinned) }, pinned ? 'Pinned' : 'Pin'))),
+    h('div', { className: 'fluid-popup-body' }, h(MiniPlayer, { controller })),
   )
 }
 
+function PlayerOverlayLayer({ controller }) {
+  const [, setLayerNode] = useTopLayerNode()
+  return h('div', { ref: setLayerNode, popover: 'manual', className: 'fluid-overlay-layer' },
+    h(FloatingPlayerOverlay, { controller }),
+    h(PersistentPlayerPanel, { controller }))
+}
+
 function StatusBarPlayerSurface({ controller }) {
-  return h('div', { className: 'fluid-status-surface' },
-    h(DockedStatusPlayer, { controller }),
-    h(FloatingPlayerOverlay, { controller }))
+  return h('div', { className: 'fluid-status-surface' }, h(DockedStatusPlayer, { controller }))
 }
 
 export default {
@@ -5992,6 +6111,7 @@ export default {
     }
     const controller = createController(ctx, { watchCapability: youTubeWatchCapability(SDK) })
     ctx.register({ id: 'media-route', area: ROUTES_AREA, data: { path: ROUTE }, render: () => h(MediaPage, { controller }) })
+    ctx.register({ id: 'fluid-music-runtime', area: TITLEBAR_RIGHT, order: 999, render: () => h(PlayerOverlayLayer, { controller }) })
     ctx.register({ id: 'fluid-music-player', area: STATUSBAR_RIGHT, order: 18, render: () => h(StatusBarPlayerSurface, { controller }), data: { toggleLabel: 'FluidMusic player' } })
   },
 }

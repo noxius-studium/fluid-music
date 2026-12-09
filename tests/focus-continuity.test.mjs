@@ -167,7 +167,7 @@ test('registration creates exactly one shared controller and the controller neve
   assert.equal((source.match(/render: \(\) => h\(StatusBarPlayerSurface, \{ controller \}\)/g) || []).length, 1, 'one plugin-owned status surface shares the controller')
   const statusSurface = source.slice(source.indexOf('function StatusBarPlayerSurface('), source.indexOf('export default'))
   assert.match(statusSurface, /h\(DockedStatusPlayer, \{ controller \}\)/)
-  assert.match(statusSurface, /h\(FloatingPlayerOverlay, \{ controller \}\)/)
+  assert.equal((source.match(/render: \(\) => h\(PlayerOverlayLayer, \{ controller \}\)/g) || []).length, 1, 'the always-mounted titlebar runtime owns the one persistent engine')
   assert.ok(!controllerText.includes('.focus('), 'controller region never manipulates focus')
 })
 

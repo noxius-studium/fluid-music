@@ -28,6 +28,7 @@ const completeSdk = {
   host: { navigate: () => {} },
   ROUTES_AREA: 'routes',
   STATUSBAR_AREAS: { right: 'statusBar.right' },
+  TITLEBAR_AREAS: { right: 'titleBar.right' },
 
 }
 
@@ -56,14 +57,14 @@ test('a missing core export is reported instead of aborting module evaluation', 
 test('every missing core export is listed for the honest fallback surface', () => {
   const result = resolveSdk({ Button: () => null })
   assert.equal(result.compatible, false)
-  assert.deepEqual(result.missing, ['atom', 'useValue', 'host', 'ROUTES_AREA', 'STATUSBAR_AREAS.right'])
+  assert.deepEqual(result.missing, ['atom', 'useValue', 'host', 'ROUTES_AREA', 'STATUSBAR_AREAS.right', 'TITLEBAR_AREAS.right'])
 })
 
 test('a null or non-object namespace degrades to an incompatible result, never a throw', () => {
   for (const namespace of [null, undefined, 42, 'sdk']) {
     const result = resolveSdk(namespace)
     assert.equal(result.compatible, false)
-    assert.equal(result.missing.length, 5)
+    assert.equal(result.missing.length, 6)
   }
 })
 
@@ -72,7 +73,7 @@ test('a null or non-object namespace degrades to an incompatible result, never a
 test('HOST_CONTRACT declares the real required/optional doors and policy', () => {
   assert.equal(HOST_CONTRACT.contractVersion, 2)
   assert.equal(HOST_CONTRACT.sdk, '@hermes/plugin-sdk')
-  assert.deepEqual(HOST_CONTRACT.required, ['atom', 'useValue', 'host', 'ROUTES_AREA', 'STATUSBAR_AREAS.right'])
+  assert.deepEqual(HOST_CONTRACT.required, ['atom', 'useValue', 'host', 'ROUTES_AREA', 'STATUSBAR_AREAS.right', 'TITLEBAR_AREAS.right'])
   for (const door of ['Button', 'host.navigate', 'OwnedMediaView', 'host.mediaSession', 'window.hermesDesktop.getEmbedHostOrigin', 'window.Spotify.Player']) {
     assert.ok(HOST_CONTRACT.optional[door], `optional door ${door} declares a fallback`)
   }
@@ -104,7 +105,10 @@ test('absent optional doors preserve compatibility and project precise capabilit
 test('the existing status-bar contribution is required and navigation remains optional', () => {
   assert.equal(resolveSdk({ ...completeSdk, STATUSBAR_AREAS: {} }).compatible, false)
   assert.deepEqual(resolveSdk({ ...completeSdk, STATUSBAR_AREAS: {} }).missing, ['STATUSBAR_AREAS.right'])
-  assert.ok(source.includes("render: () => h(StatusBarPlayerSurface, { controller })"), 'the existing status contribution owns both player surfaces')
+  assert.equal(resolveSdk({ ...completeSdk, TITLEBAR_AREAS: {} }).compatible, false)
+  assert.deepEqual(resolveSdk({ ...completeSdk, TITLEBAR_AREAS: {} }).missing, ['TITLEBAR_AREAS.right'])
+  assert.ok(source.includes("render: () => h(StatusBarPlayerSurface, { controller })"), 'the existing status contribution owns docked controls')
+  assert.ok(source.includes("render: () => h(PlayerOverlayLayer, { controller })"), 'the always-mounted titlebar contribution owns the persistent engine')
   assert.ok(source.includes("data: { toggleLabel: 'FluidMusic player' }"), 'native visibility metadata remains on the one status item')
   assert.ok(source.includes('HOST_NAVIGATE?.(ROUTE)'), 'navigation is feature-detected')
 })

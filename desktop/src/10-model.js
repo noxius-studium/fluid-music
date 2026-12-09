@@ -395,15 +395,16 @@ function parseYouTubePlayerMessage(value, expectedVideoId = '') {
   const videoId = safeText(info.videoData?.video_id)
   if (expectedVideoId && videoId && videoId !== expectedVideoId) return null
   const playerState = Number(info.playerState)
-  if (!Number.isInteger(playerState) || playerState < -1 || playerState > 5) return null
+  const hasPlayerState = Object.prototype.hasOwnProperty.call(info, 'playerState') && Number.isInteger(playerState) && playerState >= -1 && playerState <= 5
+  const hasPosition = Object.prototype.hasOwnProperty.call(info, 'currentTime') && Number.isFinite(Number(info.currentTime))
+  const hasDuration = Object.prototype.hasOwnProperty.call(info, 'duration') && Number.isFinite(Number(info.duration))
+  if (!hasPlayerState && !hasPosition && !hasDuration && !videoId) return null
   return {
     kind: 'state',
     videoId,
-    playerState,
-    playing: playerState === 1,
-    ended: playerState === 0,
-    positionMs: Math.max(0, Number(info.currentTime) || 0) * 1000,
-    durationMs: Math.max(0, Number(info.duration) || 0) * 1000
+    ...(hasPlayerState ? { playerState, playing: playerState === 1, ended: playerState === 0 } : {}),
+    ...(hasPosition ? { positionMs: Math.max(0, Number(info.currentTime)) * 1000 } : {}),
+    ...(hasDuration ? { durationMs: Math.max(0, Number(info.duration)) * 1000 } : {})
   }
 }
 

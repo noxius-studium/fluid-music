@@ -397,8 +397,51 @@ function openMediaView(controller, view) {
   HOST_NAVIGATE?.(ROUTE)
 }
 
+function ScrollingTitle({ text, className = '', strong = false }) {
+  const value = safeText(text, 'Nothing playing')
+  const scroll = value.length > 24
+  const tag = strong ? 'strong' : 'span'
+  return h(tag, { className: `${className} fluid-scroll-title`.trim(), title: value, 'data-scroll': scroll ? 'true' : undefined },
+    h('span', { className: 'fluid-title-track' },
+      h('span', {}, value),
+      scroll && h('span', { 'aria-hidden': true }, value)))
+}
+
+function useTopLayerNode() {
+  const [node, setNode] = useState(null)
+  useEffect(() => {
+    if (!node) return undefined
+    const hiddenOwners = []
+    for (let owner = node.parentElement; owner && owner !== document.body; owner = owner.parentElement) {
+      if (getComputedStyle(owner).display !== 'none') continue
+      hiddenOwners.push({ owner, value: owner.style.getPropertyValue('display'), priority: owner.style.getPropertyPriority('display') })
+      owner.style.setProperty('display', 'contents', 'important')
+    }
+    const restoreOwners = () => hiddenOwners.forEach(({ owner, value, priority }) => {
+      if (value) owner.style.setProperty('display', value, priority)
+      else owner.style.removeProperty('display')
+    })
+    if (!node.showPopover) return () => {
+      restoreOwners()
+    }
+    try {
+      if (!node.matches(':popover-open')) node.showPopover()
+    } catch {
+      node.removeAttribute('popover')
+    }
+    return () => {
+      try {
+        if (node.matches(':popover-open')) node.hidePopover()
+      } catch {}
+      restoreOwners()
+    }
+  }, [node])
+  return [node, setNode]
+}
+
 function DockedStatusPlayer({ controller }) {
   const docked = useValue(controller.overlayDocked)
+  const opened = useValue(controller.overlayOpen)
   const queue = useValue(controller.queue)
   const at = useValue(controller.index)
   const status = useValue(controller.status)
@@ -409,17 +452,17 @@ function DockedStatusPlayer({ controller }) {
   const playing = ['playing', 'loading'].includes(status)
   if (!docked) return null
   return h('div', { className: 'fluid-status-player', 'aria-label': 'FluidMusic controls' },
-    h('span', { className: 'fluid-status-title', title }, title),
+    h(ScrollingTitle, { className: 'fluid-status-title', text: title }),
     h(Action, { compact: true, kind: playing ? 'pause' : 'play', label: playing ? 'Pause' : 'Play', disabled: !mediaCapabilities(item).play, onClick: () => void controller.toggle() }),
     h(Action, { compact: true, kind: 'next', label: 'Next', disabled: !mediaCapabilities(item).next, onClick: () => void controller.next() }),
     h('button', { type: 'button', className: 'fluid-status-mute', onClick: () => controller.toggleMute(), 'aria-label': volume > 0 ? 'Mute' : 'Unmute' }, h(Icon, { kind: volume > 0 ? 'volume' : 'mute' })),
-    h('input', { className: 'fluid-status-volume', type: 'range', min: 0, max: 1, step: .01, value: volume, onChange: event => controller.setVolume(event.target.value), 'aria-label': 'FluidMusic volume' }),
+    h(VolumeRange, { controller, className: 'fluid-status-volume', label: 'FluidMusic volume' }),
+    h('button', { type: 'button', className: 'fluid-status-controls', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened, 'aria-label': opened ? 'Close FluidMusic controls' : 'Open FluidMusic controls' }, 'Controls'),
     h('button', { type: 'button', className: 'fluid-status-undock', onClick: () => controller.setOverlayDocked(false), 'aria-label': 'Undock FluidMusic' }, 'Undock'))
 }
 
 function FloatingPlayerOverlay({ controller }) {
   const docked = useValue(controller.overlayDocked)
-  const pinned = useValue(controller.overlayPinned)
   const opened = useValue(controller.overlayOpen)
   const width = useValue(controller.overlayWidth)
   const storedPosition = useValue(controller.overlayPosition)
@@ -432,10 +475,12 @@ function FloatingPlayerOverlay({ controller }) {
   const display = item?.source === 'spotify' && spotify.title
     ? { ...item, title: spotify.title, subtitle: spotify.subtitle, artwork: spotify.artwork }
     : item
-  const rootRef = useRef(null)
+  const [draftPosition, setDraftPosition] = useState(null)
+  const [draftWidth, setDraftWidth] = useState(null)
   const dragRef = useRef(null)
   const resizeRef = useRef(null)
-  const rect = overlayRect(storedPosition, width)
+  const effectiveWidth = draftWidth ?? width
+  const rect = overlayRect(draftPosition ?? storedPosition, effectiveWidth)
 
   useEffect(() => {
     const next = overlayRect(storedPosition, width)
@@ -445,11 +490,100 @@ function FloatingPlayerOverlay({ controller }) {
     return () => window.removeEventListener('resize', resize)
   }, [controller, storedPosition?.x, storedPosition?.y, width])
 
+  if (docked) return null
+  const beginDrag = event => {
+    if (event.button !== 0 || event.target.closest('button,input,a,[data-overlay-no-drag]')) return
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, rect }
+    event.preventDefault()
+  }
+  const moveDrag = event => {
+    const start = dragRef.current
+    if (!start || event.pointerId !== start.id) return
+    const next = overlayRect({ x: start.rect.x + event.clientX - start.x, y: start.rect.y + event.clientY - start.y }, effectiveWidth)
+    start.current = next
+    setDraftPosition(next)
+  }
+  const endDrag = event => {
+    const start = dragRef.current
+    if (!start || event.pointerId !== start.id) return
+    dragRef.current = null
+    if (start.current) controller.setOverlayPosition(start.current)
+    setDraftPosition(null)
+    event.currentTarget.releasePointerCapture?.(event.pointerId)
+  }
+  const beginResize = event => {
+    if (event.button !== 0) return
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    resizeRef.current = { id: event.pointerId, x: event.clientX, width: effectiveWidth, right: rect.x + effectiveWidth, y: rect.y }
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  const moveResize = event => {
+    const start = resizeRef.current
+    if (!start || event.pointerId !== start.id) return
+    const nextWidth = Math.max(160, Math.min(400, start.width + start.x - event.clientX))
+    const nextPosition = overlayRect({ x: start.right - nextWidth, y: start.y }, nextWidth)
+    start.currentWidth = nextWidth
+    start.currentPosition = nextPosition
+    setDraftWidth(nextWidth)
+    setDraftPosition(nextPosition)
+  }
+  const endResize = event => {
+    const start = resizeRef.current
+    if (!start || event.pointerId !== start.id) return
+    resizeRef.current = null
+    if (start.currentWidth != null) controller.setOverlayWidth(start.currentWidth)
+    if (start.currentPosition) controller.setOverlayPosition(start.currentPosition)
+    setDraftWidth(null)
+    setDraftPosition(null)
+    event.currentTarget.releasePointerCapture?.(event.pointerId)
+  }
+  return h('section', {
+    className: `fluid-floating-player${effectiveWidth < 285 ? ' fluid-floating-compact' : ''}${effectiveWidth < 205 ? ' fluid-floating-micro' : ''}${item ? '' : ' fluid-floating-empty'}`,
+    style: { width: `${effectiveWidth}px`, left: `${rect.x}px`, top: `${rect.y}px` },
+    'aria-label': 'FluidMusic floating player',
+  },
+    h('button', { type: 'button', className: 'fluid-player-resize', onPointerDown: beginResize, onPointerMove: moveResize, onPointerUp: endResize, onPointerCancel: endResize, 'aria-label': 'Resize FluidMusic player' }),
+    h('div', { className: 'fluid-floating-bar', onPointerDown: beginDrag, onPointerMove: moveDrag, onPointerUp: endDrag, onPointerCancel: endDrag },
+      h('span', { className: 'fluid-player-grip', 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i'), h('i'), h('i')),
+      h(Artwork, { item: display, className: 'fluid-floating-art' }),
+      h('button', { type: 'button', className: 'fluid-now-playing', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened },
+        h(ScrollingTitle, { strong: true, text: display?.title || 'Nothing playing' }),
+        (display?.subtitle || item) && h('small', {}, display?.subtitle || sourceLabel(item))),
+      h('span', { className: 'fluid-floating-eq', 'data-playing': playing, 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i')),
+      h('div', { className: 'fluid-floating-actions' },
+        h('button', { type: 'button', className: 'fluid-floating-play', 'data-overlay-no-drag': '', disabled: !mediaCapabilities(item).play, onClick: () => void controller.toggle(), 'aria-label': playing ? 'Pause' : 'Play', title: playing ? 'Pause' : 'Play' }, h(Icon, { kind: playing ? 'pause' : 'play' })),
+        h('button', { type: 'button', className: 'fluid-overlay-toggle', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened, 'aria-label': opened ? 'Close FluidMusic controls' : 'Open FluidMusic controls' }, h('span', {}, 'Controls'), h('span', { 'aria-hidden': true }, opened ? '▾' : '▴')))),
+  )
+}
+
+function PersistentPlayerPanel({ controller }) {
+  const docked = useValue(controller.overlayDocked)
+  const pinned = useValue(controller.overlayPinned)
+  const opened = useValue(controller.overlayOpen)
+  const width = useValue(controller.overlayWidth)
+  const storedPosition = useValue(controller.overlayPosition)
+  const panelRef = useRef(null)
+  const viewportWidth = typeof window === 'undefined' ? 1280 : window.innerWidth
+  const viewportHeight = typeof window === 'undefined' ? 800 : window.innerHeight
+  const popupWidth = Math.min(400, viewportWidth - 16)
+  const rect = overlayRect(storedPosition, width)
+  const openUp = rect.y >= 280
+  const popupX = Math.max(8, Math.min(viewportWidth - popupWidth - 8, rect.x + width - popupWidth))
+  const visibleStyle = docked
+    ? { width: `${popupWidth}px`, right: '8px', bottom: '38px', maxHeight: `${Math.max(180, viewportHeight - 54)}px` }
+    : openUp
+      ? { width: `${popupWidth}px`, left: `${popupX}px`, bottom: `${viewportHeight - rect.y + 8}px`, maxHeight: `${Math.max(180, rect.y - 8)}px` }
+      : { width: `${popupWidth}px`, left: `${popupX}px`, top: `${rect.y + 68}px`, maxHeight: `${Math.max(180, viewportHeight - rect.y - 76)}px` }
+  const hiddenStyle = { width: `${popupWidth}px`, left: '-200vw', top: '0px', maxHeight: `${Math.max(360, viewportHeight - 16)}px` }
+
   useEffect(() => {
     if (!opened || pinned) return undefined
     const dismiss = event => {
       if (event.type === 'keydown' && event.key !== 'Escape') return
-      if (event.type === 'pointerdown' && rootRef.current?.contains(event.target)) return
+      const target = event.target
+      if (event.type === 'pointerdown' && (panelRef.current?.contains(target) || (target instanceof Element && target.closest('.fluid-floating-player,.fluid-status-player')))) return
       controller.setOverlayOpen(false)
     }
     document.addEventListener('keydown', dismiss)
@@ -460,86 +594,33 @@ function FloatingPlayerOverlay({ controller }) {
     }
   }, [opened, pinned, controller])
 
-  if (docked) return null
-  const popupWidth = Math.min(400, (typeof window === 'undefined' ? 424 : window.innerWidth) - 16)
-  const popupLeft = Math.max(8, Math.min((typeof window === 'undefined' ? 1280 : window.innerWidth) - popupWidth - 8, rect.x + width - popupWidth)) - rect.x
-  const openUp = rect.y >= 280
-  const popupMaxHeight = Math.max(180, openUp ? rect.y - 8 : (typeof window === 'undefined' ? 800 : window.innerHeight) - rect.y - 68)
-  const beginDrag = event => {
-    if (event.button !== 0 || event.target.closest('button,input,a,[data-overlay-no-drag]')) return
-    event.currentTarget.setPointerCapture?.(event.pointerId)
-    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, rect }
-    event.preventDefault()
-  }
-  const moveDrag = event => {
-    const start = dragRef.current
-    if (!start || event.pointerId !== start.id) return
-    controller.setOverlayPosition(overlayRect({ x: start.rect.x + event.clientX - start.x, y: start.rect.y + event.clientY - start.y }, width))
-  }
-  const endDrag = event => {
-    if (!dragRef.current || event.pointerId !== dragRef.current.id) return
-    dragRef.current = null
-    event.currentTarget.releasePointerCapture?.(event.pointerId)
-  }
-  const beginResize = event => {
-    if (event.button !== 0) return
-    event.currentTarget.setPointerCapture?.(event.pointerId)
-    resizeRef.current = { id: event.pointerId, x: event.clientX, width, right: rect.x + width, y: rect.y }
-    event.preventDefault()
-    event.stopPropagation()
-  }
-  const moveResize = event => {
-    const start = resizeRef.current
-    if (!start || event.pointerId !== start.id) return
-    const nextWidth = Math.max(160, Math.min(400, start.width + start.x - event.clientX))
-    controller.setOverlayWidth(nextWidth)
-    controller.setOverlayPosition(overlayRect({ x: start.right - nextWidth, y: start.y }, nextWidth))
-  }
-  const endResize = event => {
-    if (!resizeRef.current || event.pointerId !== resizeRef.current.id) return
-    resizeRef.current = null
-    event.currentTarget.releasePointerCapture?.(event.pointerId)
-  }
-  const dock = async () => {
-    if (item?.source === 'youtube' && playing) await controller.toggle()
-    controller.setOverlayDocked(true)
-  }
-
   return h('section', {
-    ref: rootRef,
-    className: `fluid-floating-player${width < 285 ? ' fluid-floating-compact' : ''}${width < 205 ? ' fluid-floating-micro' : ''}${item ? '' : ' fluid-floating-empty'}`,
-    style: { width: `${width}px`, left: `${rect.x}px`, top: `${rect.y}px` },
-    'aria-label': 'FluidMusic floating player',
+    ref: panelRef,
+    className: 'fluid-player-popup',
+    'data-open': opened ? 'true' : 'false',
+    style: opened ? visibleStyle : hiddenStyle,
+    role: opened ? 'dialog' : undefined,
+    'aria-label': opened ? 'FluidMusic Now Playing' : undefined,
+    'aria-hidden': opened ? undefined : 'true',
   },
-    h('button', { type: 'button', className: 'fluid-player-resize', onPointerDown: beginResize, onPointerMove: moveResize, onPointerUp: endResize, onPointerCancel: endResize, 'aria-label': 'Resize FluidMusic player' }),
-    h('div', { className: 'fluid-floating-bar', onPointerDown: beginDrag, onPointerMove: moveDrag, onPointerUp: endDrag, onPointerCancel: endDrag },
-      h('span', { className: 'fluid-player-grip', 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i'), h('i'), h('i')),
-      h(Artwork, { item: display, className: 'fluid-floating-art' }),
-      h('button', { type: 'button', className: 'fluid-now-playing', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened },
-        h('strong', {}, display?.title || 'Nothing playing'),
-        (display?.subtitle || item) && h('small', {}, display?.subtitle || sourceLabel(item))),
-      h('span', { className: 'fluid-floating-eq', 'data-playing': playing, 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i')),
-      h('div', { className: 'fluid-floating-actions' },
-        h('button', { type: 'button', className: 'fluid-floating-play', 'data-overlay-no-drag': '', disabled: !mediaCapabilities(item).play, onClick: () => void controller.toggle(), 'aria-label': playing ? 'Pause' : 'Play', title: playing ? 'Pause' : 'Play' }, h(Icon, { kind: playing ? 'pause' : 'play' })),
-        h('button', { type: 'button', className: 'fluid-overlay-toggle', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened, 'aria-label': opened ? 'Close FluidMusic controls' : 'Open FluidMusic controls' }, h('span', {}, 'Controls'), h('span', { 'aria-hidden': true }, opened ? '▾' : '▴')))),
-    opened && h('div', {
-      className: `fluid-player-popup ${openUp ? 'fluid-popup-up' : 'fluid-popup-down'}`,
-      style: { width: `${popupWidth}px`, left: `${popupLeft}px`, maxHeight: `${popupMaxHeight}px` },
-      role: 'dialog', 'aria-label': 'FluidMusic Now Playing',
-    },
-      h('header', { className: 'fluid-popup-header', 'aria-label': 'FluidMusic destinations' },
-        h('div', { className: 'fluid-popup-actions' },
-          [['queue', 'Queue'], ['browse', 'Media'], ['settings', 'Settings']].map(([view, label]) => h('button', { type: 'button', key: view, onClick: () => openMediaView(controller, view) }, label)),
-          h('button', { type: 'button', onClick: () => void dock() }, 'Dock'),
-          h('button', { type: 'button', 'aria-pressed': pinned, onClick: () => controller.setOverlayPinned(!pinned) }, pinned ? 'Pinned' : 'Pin'))),
-      h('div', { className: 'fluid-popup-body' }, h(MiniPlayer, { controller }))),
+    h('header', { className: 'fluid-popup-header', 'aria-label': 'FluidMusic destinations' },
+      h('div', { className: 'fluid-popup-actions' },
+        [['queue', 'Queue'], ['browse', 'Media'], ['settings', 'Settings']].map(([view, label]) => h('button', { type: 'button', key: view, onClick: () => openMediaView(controller, view) }, label)),
+        h('button', { type: 'button', onClick: () => controller.setOverlayDocked(!docked) }, docked ? 'Undock' : 'Dock'),
+        h('button', { type: 'button', 'aria-pressed': pinned, onClick: () => controller.setOverlayPinned(!pinned) }, pinned ? 'Pinned' : 'Pin'))),
+    h('div', { className: 'fluid-popup-body' }, h(MiniPlayer, { controller })),
   )
 }
 
+function PlayerOverlayLayer({ controller }) {
+  const [, setLayerNode] = useTopLayerNode()
+  return h('div', { ref: setLayerNode, popover: 'manual', className: 'fluid-overlay-layer' },
+    h(FloatingPlayerOverlay, { controller }),
+    h(PersistentPlayerPanel, { controller }))
+}
+
 function StatusBarPlayerSurface({ controller }) {
-  return h('div', { className: 'fluid-status-surface' },
-    h(DockedStatusPlayer, { controller }),
-    h(FloatingPlayerOverlay, { controller }))
+  return h('div', { className: 'fluid-status-surface' }, h(DockedStatusPlayer, { controller }))
 }
 
 export default {
@@ -567,6 +648,7 @@ export default {
     }
     const controller = createController(ctx, { watchCapability: youTubeWatchCapability(SDK) })
     ctx.register({ id: 'media-route', area: ROUTES_AREA, data: { path: ROUTE }, render: () => h(MediaPage, { controller }) })
+    ctx.register({ id: 'fluid-music-runtime', area: TITLEBAR_RIGHT, order: 999, render: () => h(PlayerOverlayLayer, { controller }) })
     ctx.register({ id: 'fluid-music-player', area: STATUSBAR_RIGHT, order: 18, render: () => h(StatusBarPlayerSurface, { controller }), data: { toggleLabel: 'FluidMusic player' } })
   },
 }

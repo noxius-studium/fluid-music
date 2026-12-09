@@ -83,6 +83,11 @@ test('player messages parse only valid schemas, states and the expected video', 
   assert.equal(ready.kind, 'ready')
   const state = pure.parseYouTubePlayerMessage({ event: 'infoDelivery', info: { playerState: 1, currentTime: 4, duration: 90, videoData: { video_id: VIDEO } } }, VIDEO)
   assert.deepEqual(state, { kind: 'state', videoId: VIDEO, playerState: 1, playing: true, ended: false, positionMs: 4000, durationMs: 90000 })
+  assert.deepEqual(
+    pure.parseYouTubePlayerMessage({ event: 'infoDelivery', info: { currentTime: 5, duration: 90 } }, VIDEO),
+    { kind: 'state', videoId: '', positionMs: 5000, durationMs: 90000 },
+    'partial infoDelivery progress remains usable instead of falsely forcing paused',
+  )
   const ended = pure.parseYouTubePlayerMessage({ event: 'infoDelivery', info: { playerState: 0, currentTime: 90, duration: 90, videoData: { video_id: VIDEO } } }, VIDEO)
   assert.equal(ended.ended, true)
   // Wrong video is rejected even when the schema is otherwise valid.
@@ -122,6 +127,10 @@ test('embed state reports bind to the exact occurrence and advance completion ex
     assert.equal(c.status.get(), 'playing')
     assert.equal(c.youtube.get().playing, true)
     assert.deepEqual(c.progress.get(), { positionMs: 4000, durationMs: 90000 })
+    c.reportYouTubeState({ kind: 'state', videoId: VIDEO, positionMs: 5000 })
+    assert.equal(c.status.get(), 'playing', 'a partial progress delivery preserves confirmed playback')
+    assert.equal(c.youtube.get().playing, true)
+    assert.deepEqual(c.progress.get(), { positionMs: 5000, durationMs: 90000 })
     // A different video's state never mutates the selected occurrence.
     c.reportYouTubeState({ kind: 'state', videoId: 'lmnopqrstuv', playerState: 0, playing: false, ended: true, positionMs: 90000, durationMs: 90000 })
     assert.equal(c.index.get(), 0)

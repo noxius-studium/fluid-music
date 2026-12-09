@@ -40,6 +40,10 @@ try {
   await page.locator('.fluid-now-band').waitFor()
   const floating = page.locator('.fluid-floating-player')
   await floating.waitFor()
+  const overlayLayer = page.locator('.fluid-overlay-layer')
+  assert.equal(await overlayLayer.getAttribute('popover'), 'manual')
+  assert.equal(await overlayLayer.evaluate((el) => el.matches(':popover-open')), true, 'one shared player layer is promoted above Hermes')
+  assert.notEqual(await overlayLayer.evaluate((el) => getComputedStyle(el.parentElement).display), 'none', 'the plugin-owned layer keeps its React event owner visible')
   const initial = await floating.evaluate((el) => {
     const rect = el.getBoundingClientRect()
     return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
@@ -63,12 +67,25 @@ try {
 
   const grip = await floating.locator('.fluid-player-grip').boundingBox()
   assert.ok(grip)
+  const gripHit = await page.evaluate(({ x, y }) => {
+    const hit = document.elementFromPoint(x, y)
+    return { className: String(hit?.className || ''), parentClass: String(hit?.parentElement?.className || '') }
+  }, { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 })
+  assert.ok(/fluid-player-grip|fluid-floating-bar/.test(`${gripHit.className} ${gripHit.parentClass}`), JSON.stringify(gripHit))
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
   await page.mouse.down()
-  await page.mouse.move(grip.x - 26, grip.y - 18)
+  const dragDx = initial.x > 40 ? -26 : 26
+  const dragDy = initial.y > 32 ? -18 : 18
+  await page.mouse.move(grip.x + dragDx, grip.y + dragDy)
   await page.mouse.up()
+  await page.waitForFunction(({ x, y }) => {
+    const rect = document.querySelector('.fluid-floating-player')?.getBoundingClientRect()
+    return rect && (Math.abs(rect.x - x) >= 10 || Math.abs(rect.y - y) >= 10)
+  }, { x: initial.x, y: initial.y })
   const dragged = await floating.boundingBox()
-  assert.ok(dragged.x < initial.x && dragged.y < initial.y, 'dragging persists a new viewport-clamped position')
+  assert.ok(Math.abs(dragged.x - initial.x) >= 10 || Math.abs(dragged.y - initial.y) >= 10, `dragging persists a new viewport-clamped position: ${JSON.stringify({ initial, dragged, dragDx, dragDy })}`)
+  assert.equal(await floating.isVisible(), true, 'dragging never hides the player')
+  assert.equal(await overlayLayer.evaluate((el) => el.matches(':popover-open')), true, 'dragging keeps the shared player layer open')
 
   const handle = await floating.locator('.fluid-player-resize').boundingBox()
   assert.ok(handle)
@@ -94,16 +111,38 @@ try {
   for (const name of ['Queue', 'Media', 'Settings', 'Dock', 'Pin']) {
     assert.equal(await popup.getByRole('button', { name, exact: true }).count(), 1, name)
   }
+  const popupVolume = await popup.getByRole('slider', { name: 'Status bar volume' }).boundingBox()
+  assert.ok(popupVolume)
+  await page.mouse.move(popupVolume.x + 4, popupVolume.y + popupVolume.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(popupVolume.x + popupVolume.width - 4, popupVolume.y + popupVolume.height / 2, { steps: 6 })
+  assert.equal(await popup.count(), 1, 'holding the volume slider keeps the menu mounted')
+  await page.mouse.up()
+  assert.equal(await floating.isVisible(), true, 'volume adjustment never hides the floating player')
 
   await page.evaluate(() => window.fixture.selectYouTube())
   const download = popup.getByRole('button', { name: 'Download YouTube sample locally' })
   await download.waitFor({ state: 'visible' })
   const videoWrap = popup.locator('.fluid-youtube-frame-wrap')
-  assert.equal(await videoWrap.isHidden(), true, 'new YouTube selections never auto-reveal video')
+  const initiallyHiddenEngine = await videoWrap.evaluate((el) => {
+    const rect = el.getBoundingClientRect()
+    const style = getComputedStyle(el)
+    return { x: rect.x, width: rect.width, height: rect.height, opacity: style.opacity, display: style.display }
+  })
+  assert.ok(initiallyHiddenEngine.x < 0 && initiallyHiddenEngine.width >= 400 && initiallyHiddenEngine.height >= 225, JSON.stringify(initiallyHiddenEngine))
+  assert.equal(initiallyHiddenEngine.opacity, '0', 'new YouTube selections hide pixels without collapsing the engine')
+  assert.notEqual(initiallyHiddenEngine.display, 'none')
   await popup.getByRole('button', { name: 'Show video', exact: true }).click()
   assert.equal(await videoWrap.isVisible(), true)
   await popup.getByRole('button', { name: 'Hide video', exact: true }).click()
-  assert.equal(await videoWrap.isHidden(), true)
+  const hiddenEngine = await videoWrap.evaluate((el) => {
+    const rect = el.getBoundingClientRect()
+    const style = getComputedStyle(el)
+    return { x: rect.x, width: rect.width, height: rect.height, opacity: style.opacity, display: style.display }
+  })
+  assert.ok(hiddenEngine.x < 0 && hiddenEngine.width >= 400 && hiddenEngine.height >= 225, JSON.stringify(hiddenEngine))
+  assert.equal(hiddenEngine.opacity, '0')
+  assert.notEqual(hiddenEngine.display, 'none')
 
   const invariant = await page.evaluate(() => {
     const c = window.fixture.controller
@@ -124,6 +163,9 @@ try {
   await popup.getByRole('button', { name: 'Pinned', exact: true }).click()
   await page.keyboard.press('Escape')
   assert.equal(await popup.count(), 0, 'Escape dismisses an unpinned popup')
+  assert.equal(await page.locator('.fluid-youtube-frame').count(), 1, 'closing the popup preserves the one YouTube engine')
+  const closedEngine = await page.locator('.fluid-youtube-frame').boundingBox()
+  assert.ok(closedEngine && closedEngine.width >= 400 && closedEngine.height >= 225, JSON.stringify(closedEngine))
 
   await floating.locator('.fluid-overlay-toggle').click()
   await popup.getByRole('button', { name: 'Queue', exact: true }).click()
@@ -136,10 +178,24 @@ try {
   await floating.waitFor({ state: 'detached' })
   const docked = page.locator('#statusbar .fluid-status-player')
   await docked.waitFor()
-  for (const name of ['Play', 'Next', 'Mute', 'Undock FluidMusic']) {
+  for (const name of ['Play', 'Next', 'Mute', 'Close FluidMusic controls', 'Undock FluidMusic']) {
     assert.equal(await docked.getByRole('button', { name, exact: true }).count(), 1, name)
   }
-  await docked.getByRole('button', { name: 'Undock FluidMusic', exact: true }).click()
+  assert.equal(await popup.count(), 1, 'docking repositions the open menu instead of closing or remounting its engine')
+  assert.equal(await page.locator('.fluid-youtube-frame').count(), 1, 'docking preserves the same YouTube engine')
+  const dockedVolume = await docked.getByRole('slider', { name: 'FluidMusic volume' }).boundingBox()
+  assert.ok(dockedVolume)
+  await page.mouse.move(dockedVolume.x + 4, dockedVolume.y + dockedVolume.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(dockedVolume.x + dockedVolume.width - 4, dockedVolume.y + dockedVolume.height / 2, { steps: 6 })
+  assert.equal(await docked.isVisible(), true, 'holding docked volume keeps the docked player mounted')
+  await page.mouse.up()
+  await docked.getByRole('button', { name: 'Close FluidMusic controls', exact: true }).click()
+  assert.equal(await popup.count(), 0, 'docked controls can close the persistent menu without unmounting its engine')
+  await docked.getByRole('button', { name: 'Open FluidMusic controls', exact: true }).click()
+  await popup.waitFor()
+  assert.equal(await popup.getByRole('button', { name: 'Undock', exact: true }).count(), 1, 'the menu works while docked')
+  await popup.getByRole('button', { name: 'Undock', exact: true }).click()
   await floating.waitFor()
   if ((await popup.count()) === 0) await floating.locator('.fluid-overlay-toggle').click()
   await popup.waitFor()

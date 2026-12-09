@@ -39,7 +39,6 @@ function createController(ctx, hostCapabilities = {}) {
   const toggleOverlay = () => setOverlayOpen(!overlayOpen.get())
   const setOverlayDocked = value => {
     overlayDocked.set(Boolean(value))
-    if (overlayDocked.get()) overlayOpen.set(false)
     persistOverlay()
     return overlayDocked.get()
   }
@@ -803,6 +802,7 @@ function createController(ctx, hostCapabilities = {}) {
     }
     if (item.source === 'youtube') {
       armYouTubeQueueGuard(item, token)
+      toggleYouTubeVideo(true)
       youtubeEngine = 'embed'
       watchAttempts = 0
       youtube.set({ status: 'ready', engine: 'embed', watchUnavailable: false, url: item.url, title: item.title, subtitle: item.subtitle, artwork: item.artwork, durationMs: item.durationMs, playing: false, ended: false, error: '', reason: '', reloadToken: Number(youtube.get().reloadToken) || 0, item })
@@ -1451,12 +1451,19 @@ function createController(ctx, hostCapabilities = {}) {
       return true
     }
     if (state.kind !== 'state') return false
-    youtube.set({ ...youtube.get(), playing: Boolean(state.playing), ended: Boolean(state.ended) })
-    if (state.playing) recordHealth('youtube', 'ready', 'YouTube player reporting playback.')
-    progress.set({ positionMs: Math.max(0, Number(state.positionMs) || 0), durationMs: Math.max(0, Number(state.durationMs) || 0) })
+    const previousYouTube = youtube.get()
+    const hasPlaying = typeof state.playing === 'boolean'
+    const nextPlaying = hasPlaying ? state.playing : Boolean(previousYouTube.playing)
+    youtube.set({ ...previousYouTube, playing: nextPlaying, ended: state.ended === true })
+    if (nextPlaying) recordHealth('youtube', 'ready', 'YouTube player reporting playback.')
+    const previousProgress = progress.get()
+    progress.set({
+      positionMs: Number.isFinite(Number(state.positionMs)) ? Math.max(0, Number(state.positionMs)) : previousProgress.positionMs,
+      durationMs: Number.isFinite(Number(state.durationMs)) ? Math.max(0, Number(state.durationMs)) : previousProgress.durationMs,
+    })
     saveResumePosition(false)
-    status.set(state.playing ? 'playing' : 'paused')
-    if (state.playing && !youtubeHistoryRecorded) {
+    if (hasPlaying) status.set(nextPlaying ? 'playing' : 'paused')
+    if (nextPlaying && !youtubeHistoryRecorded) {
       youtubeHistoryRecorded = true
       recordHistory(item)
     }

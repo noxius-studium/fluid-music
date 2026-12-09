@@ -74,6 +74,7 @@ function YouTubeTransport({ controller, frameRef, item }) {
   const [playing, setPlaying] = useState(false)
   const [ready, setReady] = useState(false)
   const readyRef = useRef(false)
+  const progressRef = useRef({ positionMs: 0, at: 0 })
   const videoId = safeText(item?.id).replace(/^youtube:/, '')
   // Commands are bound to actual player readiness and the frame's real origin;
   // an issued message is an acknowledgement request, not proof of playback.
@@ -103,7 +104,18 @@ function YouTubeTransport({ controller, frameRef, item }) {
         send('setVolume', [Math.round(clampVolume(controller.volume.get()) * 100)])
         return
       }
-      if (parsed.kind === 'state') setPlaying(parsed.playing)
+      if (parsed.kind === 'state') {
+        if (!readyRef.current) {
+          readyRef.current = true
+          setReady(true)
+        }
+        if (typeof parsed.playing !== 'boolean' && Number.isFinite(parsed.positionMs)) {
+          const now = performance.now()
+          if (parsed.positionMs > progressRef.current.positionMs + 100 && now - progressRef.current.at < 2_000) parsed.playing = true
+          progressRef.current = { positionMs: parsed.positionMs, at: now }
+        }
+        if (typeof parsed.playing === 'boolean') setPlaying(parsed.playing)
+      }
       controller.reportYouTubeState({ ...parsed, engine: 'embed' })
     }
     window.addEventListener('message', receive)
@@ -156,9 +168,6 @@ function MiniPlayer({ controller }) {
   const youtubeState = useValue(controller.youtube)
   const videoHidden = useValue(controller.youtubeVideoHidden)
   const item = queue[at]
-  useEffect(() => {
-    if (item?.source === 'youtube') controller.toggleYouTubeVideo(true)
-  }, [controller, item?.id, item?.source])
   const capabilities = mediaCapabilities(item)
   const display = item?.source === 'spotify' && spotify.title
     ? { ...item, title: spotify.title, subtitle: spotify.subtitle, artwork: spotify.artwork }

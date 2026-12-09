@@ -428,6 +428,34 @@ function MediaTile({ controller, item, onOpen }) {
     ),
   )
 }
+function VolumeRange({ controller, className = 'fluid-range', label = 'Player volume' }) {
+  const volume = useValue(controller.volume)
+  const [draft, setDraft] = useState(null)
+  const adjusting = useRef(false)
+  const value = draft ?? Math.round(volume * 100)
+  const begin = event => {
+    event.stopPropagation()
+    adjusting.current = true
+    setDraft(Math.round(volume * 100))
+  }
+  const change = event => {
+    const next = Math.max(0, Math.min(100, Number(event.currentTarget.value) || 0))
+    if (adjusting.current) setDraft(next)
+    controller.setVolume(next / 100)
+  }
+  const end = event => {
+    event?.stopPropagation?.()
+    adjusting.current = false
+    setDraft(null)
+  }
+  return h('input', {
+    className,
+    type: 'range', min: 0, max: 100, step: 1, value,
+    onPointerDown: begin, onChange: change, onPointerUp: end, onPointerCancel: end, onBlur: end,
+    'aria-label': label,
+    'aria-valuetext': `${value} percent`,
+  })
+}
 function VolumeControl({ controller, compact = false }) {
   const volume = useValue(controller.volume)
   return h(
@@ -441,17 +469,7 @@ function VolumeControl({ controller, compact = false }) {
       label: volume === 0 ? 'Unmute' : 'Mute',
       onClick: () => controller.toggleMute(),
     }),
-    h('input', {
-      className: 'fluid-range',
-      type: 'range',
-      min: 0,
-      max: 100,
-      step: 1,
-      value: Math.round(volume * 100),
-      onChange: (event) => controller.setVolume(Number(event.target.value) / 100),
-      'aria-label': compact ? 'Status bar volume' : 'Player volume',
-      'aria-valuetext': `${Math.round(volume * 100)} percent`,
-    }),
+    h(VolumeRange, { controller, label: compact ? 'Status bar volume' : 'Player volume' }),
     h('output', { className: 'fluid-volume-value' }, `${Math.round(volume * 100)}%`),
   )
 }
