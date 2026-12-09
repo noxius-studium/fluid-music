@@ -818,8 +818,9 @@ test('workspace navigation, auth/device normalizers, queue settings, and diagnos
   assert.match(source, /fluid-music-youtube/)
   assert.match(source, /id: 'media-route', area: ROUTES_AREA/)
   assert.doesNotMatch(source, /SIDEBAR_NAV_AREA/, 'no extra permanent sidebar row (design contract)')
-  assert.match(source, /area: STATUSBAR_RIGHT/)
-  assert.match(source, /render: \(\) => h\(StatusBarPlayerSurface, \{ controller \}\)/)
+  assert.doesNotMatch(source, /STATUSBAR_RIGHT|statusBar\.right/)
+  assert.match(source, /id: 'fluid-music-ui', area: TITLEBAR_RIGHT/)
+  assert.match(source, /render: \(\) => h\(PlayerUiSurface, \{ controller \}\)/)
 })
 
 test('chat focus and surface changes cannot mutate the selected YouTube occurrence or issue commands', async () => {

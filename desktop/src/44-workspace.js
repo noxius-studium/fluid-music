@@ -630,9 +630,9 @@ function PersistentEngineSurface({ controller }) {
   return h('div', { ref: setEngineNode, className: 'fluid-engine-runtime' }, h(PersistentYouTubeEngine, { controller }))
 }
 
-function StatusBarPlayerSurface({ controller }) {
+function PlayerUiSurface({ controller }) {
   const [, setUiNode] = useVisibleRuntimeNode()
-  return h('div', { ref: setUiNode, className: 'fluid-status-surface' },
+  return h('div', { ref: setUiNode, className: 'fluid-ui-surface' },
     h(DockedStatusPlayer, { controller }),
     h(FloatingPlayerOverlay, { controller }),
     h(FloatingPlayerMenu, { controller }),
@@ -665,6 +665,6 @@ export default {
     const controller = createController(ctx, { watchCapability: youTubeWatchCapability(SDK) })
     ctx.register({ id: 'media-route', area: ROUTES_AREA, data: { path: ROUTE }, render: () => h(MediaPage, { controller }) })
     ctx.register({ id: 'fluid-music-engine', area: TITLEBAR_RIGHT, order: 999, render: () => h(PersistentEngineSurface, { controller }) })
-    ctx.register({ id: 'fluid-music-player', area: STATUSBAR_RIGHT, order: 18, render: () => h(StatusBarPlayerSurface, { controller }), data: { toggleLabel: 'FluidMusic player' } })
+    ctx.register({ id: 'fluid-music-ui', area: TITLEBAR_RIGHT, order: 1000, render: () => h(PlayerUiSurface, { controller }) })
   },
 }

@@ -113,17 +113,15 @@ const ctx = {
 }
 plugin.register(ctx)
 const route = contributions.find((entry) => entry.area === 'routes')
-const statusbar = contributions.find((entry) => entry.area === 'statusBar.right')
-const engine = contributions.find((entry) => entry.area === 'titleBar.right')
+const engine = contributions.find((entry) => entry.id === 'fluid-music-engine')
+const playerUi = contributions.find((entry) => entry.id === 'fluid-music-ui')
 
 const controller = route.render().props.controller
 const workspace = createRoot(document.getElementById('workspace'))
-const statusbarRoot = createRoot(document.getElementById('statusbar'))
 const engineRoot = createRoot(document.getElementById('overlay'))
 
 workspace.render(route.render())
-statusbarRoot.render(statusbar.render())
-engineRoot.render(engine.render())
+engineRoot.render(React.createElement(React.Fragment, {}, engine.render(), playerUi.render()))
 
 window.fixture = {
   faults,
@@ -138,7 +136,6 @@ window.fixture = {
   returnMedia: () => workspace.render(route.render()),
   dispose: () => {
     workspace.unmount()
-    statusbarRoot.unmount()
     engineRoot.unmount()
 
     disposers.forEach((fn) => fn())

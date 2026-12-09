@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 const source = await readFile(new URL('../desktop/plugin.js', import.meta.url), 'utf8')
-test('single statusBar.right contribution supplies dock and overlay renderers with visibility toggle metadata', () => {
-  assert.match(source, /area: STATUSBAR_RIGHT[\s\S]*?render: \(\) => h\(StatusBarPlayerSurface[\s\S]*?data: \{ toggleLabel: 'FluidMusic player' \}/)
-  const surface = source.slice(source.indexOf('function StatusBarPlayerSurface('), source.indexOf('export default'))
+test('independent player UI contains floating and docked surfaces without status-bar registration', () => {
+  assert.doesNotMatch(source, /STATUSBAR_RIGHT|statusBar\.right/)
+  assert.match(source, /id: 'fluid-music-ui', area: TITLEBAR_RIGHT[\s\S]*?render: \(\) => h\(PlayerUiSurface/)
+  const surface = source.slice(source.indexOf('function PlayerUiSurface('), source.indexOf('export default'))
   assert.match(surface, /h\(DockedStatusPlayer, \{ controller \}\)/)
   assert.match(surface, /h\(FloatingPlayerOverlay, \{ controller \}\)/)
   assert.match(surface, /h\(FloatingPlayerMenu, \{ controller \}\)/)
@@ -62,5 +63,5 @@ test('docked status bar includes title, transport, stable volume, menu, and expl
   assert.match(docked, /className: 'fluid-status-player fluid-independent-dock'/)
   assert.match(docked, /onPointerDown: isolate/)
   assert.match(source, /\.fluid-status-player\{position:fixed;z-index:2147483000;right:12px;bottom:36px/)
-  assert.match(source, /\.fluid-status-surface\{display:block;width:0;height:0/)
+  assert.match(source, /\.fluid-ui-surface\{display:block;width:0;height:0/)
 })

@@ -170,7 +170,7 @@ try {
   )
   await popup.getByRole('button', { name: 'Dock', exact: true }).click()
   await floating.waitFor({ state: 'detached' })
-  const docked = page.locator('#statusbar .fluid-status-player')
+  const docked = page.locator('.fluid-status-player')
   await docked.waitFor()
   const dockedPlacement = await docked.evaluate((el) => {
     const style = getComputedStyle(el)

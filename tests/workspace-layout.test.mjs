@@ -21,8 +21,8 @@ test('navigation is exactly four compact destinations with no permanent sidebar 
   assert.doesNotMatch(source, /const NAV_(?:PRIMARY|LIBRARY) = .*?[⌂⌕◉◌▶♪◇≡⚙]/)
   assert.doesNotMatch(source, /SIDEBAR_NAV_AREA/)
   assert.match(source, /id: 'media-route', area: ROUTES_AREA/)
-  assert.match(source, /area: STATUSBAR_RIGHT/)
-  assert.match(source, /toggleLabel: 'FluidMusic player'/)
+  assert.doesNotMatch(source, /STATUSBAR_RIGHT|statusBar\.right/)
+  assert.match(source, /id: 'fluid-music-ui', area: TITLEBAR_RIGHT/)
 })
 
 test('content scrolls above ONE persistent bottom bar; the overview never duplicates controls', () => {
