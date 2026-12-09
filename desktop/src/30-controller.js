@@ -802,10 +802,12 @@ function createController(ctx, hostCapabilities = {}) {
     }
     if (item.source === 'youtube') {
       armYouTubeQueueGuard(item, token)
+      youtubeHistoryRecorded = false
+      progress.set({ positionMs: 0, durationMs: Math.max(0, Number(item.durationMs) || 0) })
       toggleYouTubeVideo(true)
       youtubeEngine = 'embed'
       watchAttempts = 0
-      youtube.set({ status: 'ready', engine: 'embed', watchUnavailable: false, url: item.url, title: item.title, subtitle: item.subtitle, artwork: item.artwork, durationMs: item.durationMs, playing: false, ended: false, error: '', reason: '', reloadToken: Number(youtube.get().reloadToken) || 0, item })
+      youtube.set({ status: 'loading', ready: false, engine: 'embed', watchUnavailable: false, url: item.url, title: item.title, subtitle: item.subtitle, artwork: item.artwork, durationMs: item.durationMs, playing: false, ended: false, error: '', reason: '', reloadToken: Number(youtube.get().reloadToken) || 0, item })
       progress.set({ positionMs: 0, durationMs: item.durationMs })
       status.set('paused')
       message.set('YouTube is loading in the FluidMusic player pane.')
@@ -880,6 +882,9 @@ function createController(ctx, hostCapabilities = {}) {
         return
       }
       if (item.source === 'youtube') {
+        // A transport intent renews the transition, not the selected engine.
+        // Rebind its completion guard or all subsequent iframe states go stale.
+        armYouTubeQueueGuard(item, token)
         const playing = Boolean(youtube.get().playing)
         const sent = youtubeCommandSink ? youtubeCommandSink(playing ? 'pauseVideo' : 'playVideo', []) : false
         if (!sent && token === transition) message.set('The YouTube player is not ready yet. Open the player pane or retry.')
@@ -900,6 +905,33 @@ function createController(ctx, hostCapabilities = {}) {
           message.set(error?.message || 'Spotify Connect did not accept the transport request.')
         }
       }
+    })
+  }
+
+  function stopPlayback() {
+    return runTransition(async token => {
+      if (token !== transition) return false
+      const item = current()
+      if (!item) return false
+      if (item.source === 'youtube') {
+        // Stop must not turn the provider's ended acknowledgement into Next.
+        youtubeQueueGuard = null
+        const sent = youtubeCommandSink?.('stopVideo', []) || false
+        if (!sent) message.set('The YouTube player is not ready yet. Retry after it loads.')
+        return sent
+      }
+      if (item.source === 'spotify') {
+        await spotifyRequest('/pause', { method: 'POST', body: spotifyCommandBody() })
+        if (token !== transition) return false
+        await seekTo(0)
+      } else if (item.source === 'local' && audioSource === 'local' && audio) {
+        audio.pause()
+        audio.currentTime = 0
+      } else if (item.source === 'radio') stopInternalAudio()
+      if (token !== transition) return false
+      status.set('paused')
+      progress.set({ ...progress.get(), positionMs: 0 })
+      return true
     })
   }
 
@@ -1358,8 +1390,10 @@ function createController(ctx, hostCapabilities = {}) {
     return imported
   }
 
-  function setWorkspaceView(view) {
+  const workspaceSection = atom('')
+  function setWorkspaceView(view, section = '') {
     const next = isWorkspaceView(view)
+    workspaceSection.set(section)
     workspaceView.set(next)
     ctx.storage.set('workspaceView', next)
   }
@@ -1438,7 +1472,10 @@ function createController(ctx, hostCapabilities = {}) {
     if (state.videoId && state.videoId !== expectedVideoId) return false
     if (state.engine && state.engine !== youtubeEngine) return false
     if (state.kind === 'ready') {
-      youtube.set({ ...youtube.get(), status: 'ready', error: '', reason: '' })
+      youtube.set({ ...youtube.get(), status: 'ready', ready: true, error: '', reason: '' })
+      recordHealth('youtube', 'ready', 'YouTube player is ready.')
+      if (['loading', 'error'].includes(status.get())) status.set('paused')
+      if (/^The YouTube player is not ready yet\./.test(message.get())) message.set('')
       return true
     }
     const guard = youtubeQueueGuard
@@ -1447,14 +1484,17 @@ function createController(ctx, hostCapabilities = {}) {
       const failure = classifyYouTubeFailure(state.kind === 'error' ? { kind: 'player-error', errorCode: state.errorCode } : { kind: 'autoplay-blocked' })
       youtube.set({ ...youtube.get(), status: failure.reason === 'autoplay-blocked' ? 'paused' : 'error', reason: failure.reason, error: failure.message, action: failure.action, retryable: failure.retryable, fallbackEligible: failure.fallbackEligible })
       recordHealth('youtube', failure.retryable ? 'degraded' : 'unavailable', failure.message, failure.action)
+      youtube.set({ ...youtube.get(), playing: false, ended: false })
+      status.set(failure.reason === 'autoplay-blocked' ? 'paused' : 'error')
       if (failure.message) message.set(`${failure.message} ${failure.remedy}`.trim())
       return true
     }
     if (state.kind !== 'state') return false
     const previousYouTube = youtube.get()
     const hasPlaying = typeof state.playing === 'boolean'
+    const hasEnded = typeof state.ended === 'boolean'
     const nextPlaying = hasPlaying ? state.playing : Boolean(previousYouTube.playing)
-    youtube.set({ ...previousYouTube, playing: nextPlaying, ended: state.ended === true })
+    youtube.set({ ...previousYouTube, ready: true, status: 'ready', playing: nextPlaying, ...(hasEnded ? { ended: state.ended } : {}) })
     if (nextPlaying) recordHealth('youtube', 'ready', 'YouTube player reporting playback.')
     const previousProgress = progress.get()
     progress.set({
@@ -2199,11 +2239,11 @@ function createController(ctx, hostCapabilities = {}) {
   }
 
   return {
-    workspaceView, setWorkspaceView, selectedPlaylist, selectPlaylist, undoState, undoPlaylistEdit, toggleMute,
+    workspaceView, workspaceSection, setWorkspaceView, selectedPlaylist, selectPlaylist, undoState, undoPlaylistEdit, toggleMute,
     overlayDocked, overlayPinned, overlayOpen, overlayWidth, overlayPosition, toggleOverlay, setOverlayOpen, setOverlayDocked, setOverlayPinned, setOverlayWidth, setOverlayPosition, persistOverlay,
     playlistItems, enqueuePlaylist, saveQueueAsPlaylist, addManyToPlaylist, removePlaylistItems, deduplicatePlaylist, exportPlaylists, importPlaylists,
     queue, index, favorites, volume, status, message, logs, spotify, spotifyAuth, spotifyDevices, progress, playlists, localTracks, localRoots, history, historyTotal, shuffle, repeat, spotifyAutoplay, youtube, youtubeVideoHidden, spotifyFailure, spotifyLocalCapability, assessSpotifyLocalPlayback,
-    current, add, remove, move, clearQueue, resetSavedRadio, next, previous, playAt, toggle, seekTo, setVolume, setShuffle, setRepeat, setSpotifyAutoplay,
+    current, add, remove, move, clearQueue, resetSavedRadio, next, previous, playAt, toggle, stopPlayback, seekTo, setVolume, setShuffle, setRepeat, setSpotifyAutoplay,
     queueUndo, addNext, removeQueueItems, moveQueueItems, clearUpcoming, undoQueueEdit,
     listeningSessions, saveListeningSession, listeningSessionPreview, restoreListeningSession, deleteListeningSession,
     resumeOffer, bookmarks, sleepTimer, historyRetention, fallbackRootId, spotifyClientId, historyFilters, historyOffset,

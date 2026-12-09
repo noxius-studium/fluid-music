@@ -156,7 +156,7 @@ test('keyboard, icon, dialog and error anatomy is named, focusable and honest (s
   assert.match(source, /function Action\(\{ label, kind, onClick, disabled = false, compact = false, primary = false \}\)/)
   assert.match(source, /'aria-label': label, title: label/, 'every icon-only Action is named for assistive tech and hover')
   assert.match(source, /'aria-hidden': true/, 'decorative icons are hidden from assistive tech')
-  assert.match(source, /label: compact \? 'Status bar volume' : 'Player volume'/)
+  assert.match(source, /label: 'Player volume'/)
   assert.match(source, /'aria-valuetext': `\$\{value\} percent`/, 'volume ranges announce the stable draft value while held')
   assert.match(source, /'aria-label': 'Seek through current track'/)
   assert.match(source, /'ArrowLeft',\s*'ArrowRight',\s*'ArrowUp',\s*'ArrowDown',\s*'Home',\s*'End',\s*'PageUp',\s*'PageDown',/, 'seek commits on the full keyboard range vocabulary')

@@ -7,12 +7,14 @@ import plugin from '../../desktop/plugin.js'
 const stored = JSON.parse(localStorage.getItem('fluid-test-storage') || '{}')
 const contributions = [],
   disposers = [],
-  calls = []
+  calls = [],
+  storageWrites = []
 const faults = { playlistDelayMs: 0, failSecondPage: false }
 const ctx = {
   storage: {
     get: (key, fallback) => stored[key] ?? fallback,
     set: (key, value) => {
+      storageWrites.push({ key, value })
       stored[key] = value
       localStorage.setItem('fluid-test-storage', JSON.stringify(stored))
     },
@@ -128,6 +130,7 @@ window.fixture = {
   controller,
   calls,
   contributions,
+  storageWrites,
   stored,
   leaveMedia: () =>
     workspace.render(

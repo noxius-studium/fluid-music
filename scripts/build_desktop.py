@@ -8,12 +8,14 @@ byte-for-byte into ``desktop/plugin.js`` for installation.
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ENTRY = ROOT / "desktop" / "plugin.js"
 SOURCE_DIR = ROOT / "desktop" / "src"
+PORTAL_BUILDER = ROOT / "scripts" / "build_portal.mjs"
 PARTS = (
     "00-runtime.js",
     "10-model.js",
@@ -28,7 +30,11 @@ PARTS = (
 
 
 def source_text() -> str:
-    return "".join((SOURCE_DIR / name).read_text(encoding="utf-8") for name in PARTS)
+    helper = subprocess.run(
+        ["node", str(PORTAL_BUILDER)], cwd=ROOT, check=True, capture_output=True, text=True
+    ).stdout
+    runtime = (SOURCE_DIR / PARTS[0]).read_text(encoding="utf-8")
+    return runtime + helper + "".join((SOURCE_DIR / name).read_text(encoding="utf-8") for name in PARTS[1:])
 
 
 def main() -> int:

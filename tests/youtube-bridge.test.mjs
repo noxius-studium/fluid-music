@@ -131,6 +131,16 @@ test('embed state reports bind to the exact occurrence and advance completion ex
     assert.equal(c.status.get(), 'playing', 'a partial progress delivery preserves confirmed playback')
     assert.equal(c.youtube.get().playing, true)
     assert.deepEqual(c.progress.get(), { positionMs: 5000, durationMs: 90000 })
+    c.reportYouTubeState({ kind: 'state', videoId: VIDEO, durationMs: 91000 })
+    assert.equal(c.youtube.get().playing, true, 'duration-only metadata preserves confirmed playing')
+    assert.equal(c.youtube.get().ended, false, 'partial metadata does not synthesize completion')
+    assert.deepEqual(c.progress.get(), { positionMs: 5000, durationMs: 91000 })
+    c.reportYouTubeState({ kind: 'error', videoId: VIDEO, errorCode: 5 })
+    assert.equal(c.status.get(), 'error', 'provider errors clear shared playing status')
+    assert.equal(c.youtube.get().playing, false)
+    c.reportYouTubeState({ kind: 'ready', videoId: VIDEO })
+    assert.equal(c.status.get(), 'paused', 'ready state exits loading/error without claiming playback')
+    c.reportYouTubeState({ kind: 'state', videoId: VIDEO, playerState: 1, playing: true, ended: false, positionMs: 6000, durationMs: 91000 })
     // A different video's state never mutates the selected occurrence.
     c.reportYouTubeState({ kind: 'state', videoId: 'lmnopqrstuv', playerState: 0, playing: false, ended: true, positionMs: 90000, durationMs: 90000 })
     assert.equal(c.index.get(), 0)
@@ -164,4 +174,28 @@ test('stale embed reports after a source change cannot mutate the newer source',
     assert.equal(c.status.get(), 'playing', 'radio state is untouched by stale YouTube reports')
     assert.equal(c.progress.get().durationMs, 0)
   } finally { harness.restore() }
+})
+
+test('explicit YouTube transport renews state binding without recording speculative playback', async () => {
+  const h = makeController()
+  try {
+    const c = h.controller
+    c.addYouTubeItem(youtubeItem, true)
+    c.add({ source: 'radio', streamUrl: 'https://radio.example/live', title: 'Next' })
+    await h.flush()
+    const commands = []
+    c.setYouTubeCommandSink((command) => { commands.push(command); return true })
+    await c.toggle()
+    assert.equal(c.youtube.get().playing, false, 'sending Play is not confirmation')
+    assert.equal(c.reportYouTubeState({ kind: 'state', videoId: VIDEO, playing: true }), true)
+    assert.equal(c.status.get(), 'playing')
+    await c.toggle()
+    c.reportYouTubeState({ kind: 'state', videoId: VIDEO, playing: false })
+    assert.equal(c.status.get(), 'paused')
+    await c.stopPlayback()
+    c.reportYouTubeState({ kind: 'state', videoId: VIDEO, playing: false, ended: true, positionMs: 0 })
+    await h.flush()
+    assert.equal(c.index.get(), 0, 'Stop never advances the queue')
+    assert.deepEqual(commands, ['playVideo', 'pauseVideo', 'stopVideo'])
+  } finally { h.restore() }
 })

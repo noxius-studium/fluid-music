@@ -151,7 +151,10 @@ test('a new transition resets the engine and the bounded attempt budget', async 
     await c.playAt(0)
     await harness.flush()
     assert.equal(c.youtube.get().engine, 'embed')
-    assert.equal(c.youtube.get().status, 'ready')
+    assert.equal(c.youtube.get().status, 'loading')
+    assert.equal(c.youtube.get().ready, false, 'selection does not claim provider readiness')
+    c.reportYouTubeState({ kind: 'ready', engine: 'embed' })
+    assert.equal(c.youtube.get().ready, true)
     c.reportYouTubeState({ kind: 'error', engine: 'embed', errorCode: 101 })
     assert.equal(c.attemptYouTubeWatchFallback(), true, 'fresh transition gets one fresh attempt')
   } finally { harness.restore() }

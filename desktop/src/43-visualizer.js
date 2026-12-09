@@ -57,6 +57,7 @@ function MiniControlBar({ controller, playing, onToggle, disabled = false }) {
     h('div', { className: 'fluid-player-controls' },
       h(Action, { compact: true, kind: 'previous', label: 'Previous', disabled: !controller.capabilities().previous, onClick: () => void controller.previous() }),
       h(WorkspaceButton, { primary: true, onClick: onToggle, disabled, 'aria-label': playing ? 'Pause' : 'Play' }, h(Icon, { kind: playing ? 'pause' : 'play' })),
+      h(Action, { compact: true, kind: 'stop', label: 'Stop', disabled: !item, onClick: () => void controller.stopPlayback() }),
       h(Action, { compact: true, kind: 'next', label: 'Next', disabled: !controller.capabilities().next, onClick: () => void controller.next() }),
     ),
     h(VolumeControl, { controller, compact: true }),
@@ -74,7 +75,7 @@ function YouTubeTransport({ controller, frameRef, item, controls = true }) {
   const [playing, setPlaying] = useState(false)
   const [ready, setReady] = useState(false)
   const readyRef = useRef(false)
-  const progressRef = useRef({ positionMs: 0, at: 0 })
+  const progressRef = useRef(null)
   const videoId = safeText(item?.id).replace(/^youtube:/, '')
   // Commands are bound to actual player readiness and the frame's real origin;
   // an issued message is an acknowledgement request, not proof of playback.
@@ -90,6 +91,7 @@ function YouTubeTransport({ controller, frameRef, item, controls = true }) {
     setPlaying(false)
     setReady(false)
     readyRef.current = false
+    progressRef.current = null
     let live = true
     const receive = event => {
       const frame = frameRef.current
@@ -102,6 +104,7 @@ function YouTubeTransport({ controller, frameRef, item, controls = true }) {
         readyRef.current = true
         setReady(true)
         send('setVolume', [Math.round(clampVolume(controller.volume.get()) * 100)])
+        controller.reportYouTubeState({ ...parsed, engine: 'embed' })
         return
       }
       if (parsed.kind === 'state') {
@@ -111,10 +114,19 @@ function YouTubeTransport({ controller, frameRef, item, controls = true }) {
         }
         if (typeof parsed.playing !== 'boolean' && Number.isFinite(parsed.positionMs)) {
           const now = performance.now()
-          if (parsed.positionMs > progressRef.current.positionMs + 100 && now - progressRef.current.at < 2_000) parsed.playing = true
-          progressRef.current = { positionMs: parsed.positionMs, at: now }
+          const previous = progressRef.current
+          const sameVideo = previous?.videoId === videoId
+          // Infer only a small forward tick. Large jumps (seeks/restarts) and
+          // stale or backwards samples must not be mistaken for playback.
+          const elapsed = previous ? now - previous.at : 0
+          const delta = previous ? parsed.positionMs - previous.positionMs : 0
+          if (sameVideo && elapsed >= 100 && elapsed < 2_000 && delta > 100 && delta <= elapsed * 2 + 150) parsed.playing = true
+          progressRef.current = { positionMs: parsed.positionMs, at: now, videoId }
         }
-        if (typeof parsed.playing === 'boolean') setPlaying(parsed.playing)
+        if (typeof parsed.playing === 'boolean') {
+          setPlaying(parsed.playing)
+          progressRef.current = null
+        }
       }
       controller.reportYouTubeState({ ...parsed, engine: 'embed' })
     }
@@ -174,7 +186,7 @@ function PersistentYouTubeEngine({ controller }) {
       watching
         ? h(OwnedWatchSurface, { controller, item, capability: controller.youtubeWatchCapability(), controlRef: watchControlRef })
         : h(EmbeddedYouTubeFrame, { key: `${item.id}-${youtubeState.reloadToken || 0}`, controller, item, title: item.title || 'YouTube video', frameRef })),
-    !watching && h(YouTubeTransport, { controller, frameRef, item, controls: false }))
+    !watching && h(YouTubeTransport, { key: `${item.id}-${youtubeState.reloadToken || 0}`, controller, frameRef, item, controls: false }))
 }
 
 function MiniPlayer({ controller }) {
@@ -201,6 +213,7 @@ function MiniPlayer({ controller }) {
             h('h2', { className: 'fluid-mini-title' }, display?.title || 'YouTube video'),
             h('p', { className: 'fluid-mini-subtitle' }, display?.subtitle || 'YouTube'))),
         youtubeState.status === 'switching' && h('p', { className: 'fluid-muted', role: 'status' }, 'Switching player…'),
+        youtubeState.status === 'loading' && h('p', { className: 'fluid-muted', role: 'status' }, 'Preparing YouTube player…'),
         youtubeState.status === 'error' && youtubeState.error && h('p', { className: 'fluid-error', role: 'alert' }, youtubeState.error),
         youtubeState.status === 'error' && h('div', { className: 'fluid-actions' },
           youtubeState.retryable && h(WorkspaceButton, { onClick: () => void controller.retryYouTube() }, 'Retry'),
@@ -208,7 +221,8 @@ function MiniPlayer({ controller }) {
           youtubeState.fallbackEligible && h(WorkspaceButton, { onClick: () => controller.attemptYouTubeWatchFallback() }, 'Try watch fallback'),
           h(WorkspaceButton, { onClick: () => void controller.next() }, 'Skip')),
       ),
-      h(MiniControlBar, { controller, playing: Boolean(youtubeState.playing), disabled: youtubeState.status === 'closed', onToggle: () => void controller.toggle() }),
+      progress.durationMs > 0 && h(SeekBar, { controller }),
+      h(MiniControlBar, { controller, playing: status === 'playing', disabled: !youtubeState.ready, onToggle: () => void controller.toggle() }),
     )
   }
   return h(
@@ -226,6 +240,6 @@ function MiniPlayer({ controller }) {
         ? h(SeekBar, { controller })
         : item?.source === 'radio' && h('p', { className: 'fluid-player-hint' }, 'LIVE'),
     ),
-    item && h(MiniControlBar, { controller, playing: ['playing', 'loading'].includes(status), onToggle: () => void controller.toggle() }),
+    item && h(MiniControlBar, { controller, playing: status === 'playing', onToggle: () => void controller.toggle() }),
   )
 }

@@ -436,7 +436,8 @@ function VolumeRange({ controller, className = 'fluid-range', label = 'Player vo
   const begin = event => {
     event.stopPropagation()
     adjusting.current = true
-    setDraft(Math.round(volume * 100))
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    setDraft(Math.round(controller.volume.get() * 100))
   }
   const change = event => {
     const next = Math.max(0, Math.min(100, Number(event.currentTarget.value) || 0))
@@ -451,7 +452,7 @@ function VolumeRange({ controller, className = 'fluid-range', label = 'Player vo
   return h('input', {
     className,
     type: 'range', min: 0, max: 100, step: 1, value,
-    onPointerDown: begin, onChange: change, onPointerUp: end, onPointerCancel: end, onBlur: end,
+    onPointerDown: begin, onChange: change, onPointerUp: end, onPointerCancel: end, onLostPointerCapture: end, onBlur: end,
     'aria-label': label,
     'aria-valuetext': `${value} percent`,
   })
@@ -469,7 +470,7 @@ function VolumeControl({ controller, compact = false }) {
       label: volume === 0 ? 'Unmute' : 'Mute',
       onClick: () => controller.toggleMute(),
     }),
-    h(VolumeRange, { controller, label: compact ? 'Status bar volume' : 'Player volume' }),
+    h(VolumeRange, { controller, label: 'Player volume' }),
     h('output', { className: 'fluid-volume-value' }, `${Math.round(volume * 100)}%`),
   )
 }
@@ -540,10 +541,10 @@ function Transport({ controller }) {
         primary: true,
         disabled: !item,
         onClick: () => void controller.toggle(),
-        'aria-label': ['playing', 'loading'].includes(status) ? 'Pause' : 'Play',
+        'aria-label': status === 'playing' ? 'Pause' : 'Play',
       },
       h(Icon, {
-        kind: ['playing', 'loading'].includes(status) ? 'pause' : 'play',
+        kind: status === 'playing' ? 'pause' : 'play',
       }),
     ),
     capabilities.next && h(Action, {

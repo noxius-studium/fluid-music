@@ -41,6 +41,10 @@ REQUIRED_PATHS = (
     Path("desktop/src/43-visualizer.js"),
     Path("desktop/src/44-workspace.js"),
     Path("scripts/build_desktop.py"),
+    Path("scripts/build_portal.mjs"),
+    Path("package.json"),
+    Path("package-lock.json"),
+    Path("desktop/REACT-DOM-LICENSE.txt"),
     Path("README.md"),
     Path("LICENSE"),
 )

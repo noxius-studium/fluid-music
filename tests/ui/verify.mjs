@@ -19,7 +19,7 @@ const bundled = await build({
 })
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>FluidMusic isolated UI</title><style>
 :root{--ui-bg-primary:#0b1220;--ui-bg-secondary:#151c29;--ui-bg-elevated:#202938;--ui-bg-surface:#111827;--ui-text-primary:#f3f0e8;--ui-text-secondary:#aab2c2;--ui-text-tertiary:#7f899d;--ui-text-quaternary:#667085;--ui-stroke-secondary:#2b3548;--ui-accent:#9b8cff;--font-mono:monospace;font:13px/1.5 system-ui;color:var(--ui-text-primary);background:var(--ui-bg-primary)}*{box-sizing:border-box}html,body{margin:0;height:100%}body{display:grid;grid-template-rows:minmax(0,1fr) 24px;overflow:hidden}#surface{display:flex;min-height:0}#workspace{flex:1;min-width:0;height:100%}#status-shell{display:flex;align-items:center;justify-content:flex-end;padding:0 8px;border-top:1px solid var(--ui-stroke-secondary);background:var(--ui-bg-secondary)}.test-button{font:12px system-ui;color:var(--ui-text-primary);background:var(--ui-bg-secondary);border:1px solid var(--ui-stroke-secondary);padding:7px 10px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;gap:5px}.test-button[data-variant=default]{background:var(--ui-accent);color:var(--ui-bg-primary);border-color:var(--ui-accent)}.test-button[data-variant=ghost]{background:transparent;border-color:transparent}.test-button[data-size=icon-xs]{width:28px;height:28px;padding:5px}.test-button:disabled{opacity:.45}.fluid-sleep-chip{background:var(--ui-bg-secondary);border:1px solid var(--ui-stroke-secondary);border-radius:5px;padding:4px 8px}.test-work{padding:60px}
-</style></head><body><div id="surface"><div id="workspace"></div></div><div id="status-shell"><div id="statusbar"></div></div><div id="overlay"></div><script src="/bundle.js"></script></body></html>`
+</style></head><body><div id="surface"><div id="workspace"></div></div><div id="status-shell"><div id="statusbar"></div></div><div id="parked-titlebar" hidden inert><div id="overlay"></div></div><script src="/bundle.js"></script></body></html>`
 const server = createServer((req, res) => {
   res.setHeader('Content-Type', req.url === '/bundle.js' ? 'application/javascript' : 'text/html')
   res.end(req.url === '/bundle.js' ? bundled.outputFiles[0].text : html)
@@ -34,6 +34,7 @@ page.on('console', (message) => {
   if (message.type() === 'error') errors.push(message.text())
 })
 try {
+  await page.route('https://www.youtube-nocookie.com/embed/**', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Labelled YouTube bridge fixture</title><script>addEventListener("message", e => { let m; try { m=JSON.parse(e.data) } catch { return }; if(m.event==="listening") parent.postMessage(JSON.stringify({event:"onReady"}),"*"); if(m.event==="command" && /playVideo|pauseVideo/.test(m.func)) parent.postMessage(JSON.stringify({event:"infoDelivery",info:{playerState:m.func==="playVideo"?1:2}}),"*") });</script>' }))
   await page.goto(`http://127.0.0.1:${server.address().port}`)
   await page.waitForFunction(() => Boolean(window.fixture))
   await page.evaluate(() => window.fixture.seed())
@@ -70,6 +71,9 @@ try {
   })
   assert.ok(Math.abs(actionAlignment.barRight - actionAlignment.actionsRight) <= 10, JSON.stringify(actionAlignment))
 
+  assert.equal(await page.locator('#parked-titlebar').getAttribute('inert'), '')
+  assert.equal(await floating.evaluate(el => el.closest('[inert],[hidden]') === null), true)
+  assert.equal(await engineRuntime.evaluate(el => el.parentElement === document.body), true)
   const grip = await floating.locator('.fluid-player-grip').boundingBox()
   assert.ok(grip)
   const gripHit = await page.evaluate(({ x, y }) => {
@@ -78,10 +82,12 @@ try {
   }, { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 })
   assert.ok(/fluid-player-grip|fluid-floating-bar/.test(`${gripHit.className} ${gripHit.parentClass}`), JSON.stringify(gripHit))
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+  await page.evaluate(() => window.fixture.storageWrites.length = 0)
   await page.mouse.down()
   const dragDx = initial.x > 40 ? -26 : 26
   const dragDy = initial.y > 32 ? -18 : 18
-  await page.mouse.move(grip.x + dragDx, grip.y + dragDy)
+  await page.mouse.move(grip.x + dragDx, grip.y + dragDy, { steps: 8 })
+  assert.equal(await page.evaluate(() => window.fixture.storageWrites.filter(w => /overlayPosition|overlayWidth/.test(w.key)).length), 0)
   await page.mouse.up()
   await page.waitForFunction(({ x, y }) => {
     const rect = document.querySelector('.fluid-floating-player')?.getBoundingClientRect()
@@ -95,18 +101,21 @@ try {
   const handle = await floating.locator('.fluid-player-resize').boundingBox()
   assert.ok(handle)
   const beforeResize = (await floating.boundingBox()).width
+  await page.evaluate(() => window.fixture.storageWrites.length = 0)
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
   await page.mouse.down()
-  await page.mouse.move(handle.x + 30, handle.y + handle.height / 2)
+  await page.mouse.move(handle.x + 30, handle.y + handle.height / 2, { steps: 8 })
+  assert.equal(await page.evaluate(() => window.fixture.storageWrites.filter(w => /overlayPosition|overlayWidth/.test(w.key)).length), 0)
   await page.mouse.up()
   const afterResize = (await floating.boundingBox()).width
   assert.ok(afterResize < beforeResize && afterResize >= 160, `${beforeResize} -> ${afterResize}`)
 
   await floating.locator('.fluid-now-playing').click()
   assert.equal(await floating.locator('.fluid-now-playing').getAttribute('aria-expanded'), 'true')
-  const popup = page.getByRole('dialog', { name: 'FluidMusic Now Playing' })
+  const popup = page.getByRole('dialog', { name: /^FluidMusic Now Playing/ })
   await popup.waitFor()
-  assert.equal(await popup.locator('.fluid-popup-identity, .fluid-source-chip, .fluid-notice').count(), 0)
+  assert.equal(await popup.locator('.fluid-popup-identity, [role=tablist], .fluid-popup-panel').count(), 0)
+  assert.equal(await popup.locator('.fluid-popup-header button').allTextContents().then(labels => labels.join(', ')), 'Queue, Media, Settings, Dock, Pin')
   const popupFinish = await popup.evaluate((el) => {
     const style = getComputedStyle(el)
     return { background: style.backgroundColor, shadow: style.boxShadow }
@@ -116,12 +125,13 @@ try {
   for (const name of ['Queue', 'Media', 'Settings', 'Dock', 'Pin']) {
     assert.equal(await popup.getByRole('button', { name, exact: true }).count(), 1, name)
   }
-  const popupVolume = await popup.getByRole('slider', { name: 'Status bar volume' }).boundingBox()
+  const popupVolume = await popup.getByRole('slider', { name: 'Player volume' }).boundingBox()
   assert.ok(popupVolume)
   await page.mouse.move(popupVolume.x + 4, popupVolume.y + popupVolume.height / 2)
   await page.mouse.down()
   await page.mouse.move(popupVolume.x + popupVolume.width - 4, popupVolume.y + popupVolume.height / 2, { steps: 6 })
   assert.equal(await popup.count(), 1, 'holding the volume slider keeps the menu mounted')
+  assert.ok(await page.evaluate(() => window.fixture.controller.volume.get() > .85), 'held pointer moves update volume')
   await page.mouse.up()
   assert.equal(await floating.isVisible(), true, 'volume adjustment never hides the floating player')
 
@@ -138,6 +148,9 @@ try {
   assert.notEqual(initiallyHiddenEngine.display, 'none')
   assert.equal(await popup.getByRole('button', { name: /Show video|Hide video/ }).count(), 0, 'menus never own or remount the static engine')
 
+  await page.locator('iframe.fluid-youtube-frame').waitFor()
+  await page.waitForFunction(() => window.fixture.controller.youtube.get().ready === true)
+  await page.evaluate(() => { window.engineIdentity = document.querySelector('iframe.fluid-youtube-frame') })
   const invariant = await page.evaluate(() => {
     const c = window.fixture.controller
     return { item: c.current()?.id, index: c.index.get(), status: c.status.get(), youtube: c.youtube.get() }
@@ -172,6 +185,7 @@ try {
   await floating.waitFor({ state: 'detached' })
   const docked = page.locator('.fluid-status-player')
   await docked.waitFor()
+  assert.equal(await page.evaluate(() => document.querySelector('iframe.fluid-youtube-frame') === window.engineIdentity), true)
   const dockedPlacement = await docked.evaluate((el) => {
     const style = getComputedStyle(el)
     return { position: style.position, right: style.right, bottom: style.bottom, height: el.getBoundingClientRect().height }
@@ -188,7 +202,15 @@ try {
   await page.mouse.down()
   await page.mouse.move(dockedVolume.x + dockedVolume.width - 4, dockedVolume.y + dockedVolume.height / 2, { steps: 6 })
   assert.equal(await docked.isVisible(), true, 'holding docked volume keeps the docked player mounted')
+  assert.ok(await page.evaluate(() => window.fixture.controller.volume.get() > .85))
+  assert.equal(await docked.evaluate(el => getComputedStyle(el).right), '12px')
+  assert.equal(await page.locator('#statusbar').textContent(), '')
   await page.mouse.up()
+  await docked.getByRole('button', { name: 'Play', exact: true }).click()
+  await docked.getByRole('button', { name: 'Pause', exact: true }).waitFor()
+  await popup.getByRole('button', { name: 'Pause', exact: true }).waitFor()
+  await docked.getByRole('button', { name: 'Pause', exact: true }).click()
+  await docked.getByRole('button', { name: 'Play', exact: true }).waitFor()
   await docked.getByRole('button', { name: 'Close FluidMusic controls', exact: true }).click()
   assert.equal(await popup.count(), 0, 'docked controls can close the persistent menu without unmounting its engine')
   await docked.getByRole('button', { name: 'Open FluidMusic controls', exact: true }).click()
@@ -213,7 +235,37 @@ try {
     }
   })
   assert.ok(popupGeometry.controlsTop >= popupGeometry.top && popupGeometry.controlsBottom <= popupGeometry.bottom, JSON.stringify(popupGeometry))
+  await page.evaluate(() => window.fixture.controller.reportYouTubeState({ kind: 'state', engine: 'embed', positionMs: 8000, durationMs: 258000 }))
+  await popup.getByRole('slider', { name: 'Seek through current track' }).waitFor()
+  const layout = await popup.evaluate(el => {
+    const box = selector => { const r = el.querySelector(selector).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right } }
+    return { art: box('.fluid-mini-art'), title: box('.fluid-mini-title'), seek: box('.fluid-player-progress'), transport: box('.fluid-player-controls'), volume: box('.fluid-volume'), download: box('.fluid-mini-links') }
+  })
+  assert.ok(layout.art.right <= layout.title.left && layout.title.bottom <= layout.seek.top)
+  assert.ok(layout.seek.bottom <= layout.transport.top && layout.transport.right <= layout.volume.left)
+  assert.ok(layout.download.top >= layout.transport.bottom)
   await page.screenshot({ path: `${review}/floating-player-popup.png`, fullPage: true })
+  for (const [name, destination] of [['Media', 'Browse'], ['Settings', 'Settings'], ['Queue', 'Queue']]) {
+    await popup.getByRole('button', { name, exact: true }).click()
+    assert.equal(await page.locator('.fluid-primary-nav').getByRole('button', { name: destination, exact: true }).getAttribute('aria-current'), 'page')
+    assert.equal(await popup.locator('.fluid-mini-player').count(), 1, 'header destinations do not replace Now Playing')
+    assert.equal(await page.evaluate(() => document.querySelector('iframe.fluid-youtube-frame') === window.engineIdentity), true)
+  }
+  await page.evaluate(() => window.fixture.leaveMedia())
+  assert.equal(await page.evaluate(() => document.querySelector('iframe.fluid-youtube-frame') === window.engineIdentity), true)
+  await page.evaluate(() => window.fixture.returnMedia())
+  for (const width of [160, 400]) {
+    await page.evaluate(width => window.fixture.controller.setOverlayWidth(width), width)
+    assert.equal(Math.round((await floating.boundingBox()).width), width)
+    assert.ok(await floating.evaluate(el => el.scrollWidth <= el.clientWidth), `active player @${width}`)
+  }
+  await page.evaluate(() => { window.fixtureSnapshot = { queue: window.fixture.controller.queue.get(), index: window.fixture.controller.index.get() }; window.fixture.controller.queue.set([]); window.fixture.controller.index.set(-1) })
+  for (const width of [160, 400]) {
+    await page.evaluate(width => window.fixture.controller.setOverlayWidth(width), width)
+    assert.ok(await floating.evaluate(el => el.scrollWidth <= el.clientWidth), `empty player @${width}`)
+    assert.equal(await floating.getByRole('button', { name: 'Play', exact: true }).isDisabled(), true)
+  }
+  await page.evaluate(() => { window.fixture.controller.queue.set(window.fixtureSnapshot.queue); window.fixture.controller.index.set(window.fixtureSnapshot.index) })
 
   for (const width of [1440, 980, 720, 390]) {
     await page.setViewportSize({ width, height: 900 })
@@ -260,8 +312,13 @@ try {
   )
   assert.deepEqual(errors, [])
   console.log(
-    'Verified Night Radio workspace, floating overlay, docked status controls, manual YouTube video, session invariants, responsive widths, legacy collections, screenshots, and WCAG checks.',
+    'Verified isolated fixture: inert titlebar portals, floating/docked gestures, held volume, iframe identity across menus/routes, bridge-driven playback icons, header menu destinations, active/empty 160–400px layouts, library navigation, and WCAG checks. Provider responses are fixtures, not live playback proof.',
   )
+} catch (error) {
+  console.error('UI failure state', await page.evaluate(() => ({ status: window.fixture?.controller.status.get(), youtube: window.fixture?.controller.youtube.get(), message: window.fixture?.controller.message.get(), frames: [...document.querySelectorAll('iframe')].map(f => f.src) })))
+  console.error('UI console errors', errors)
+  await page.screenshot({ path: `${evidence}/failure.png`, fullPage: true })
+  throw error
 } finally {
   await browser.close()
   server.close()

@@ -1,4 +1,5 @@
 import * as HermesSDK from '@hermes/plugin-sdk'
+import * as FluidMusicReact from 'react'
 import { createElement as h, useEffect, useRef, useState } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
@@ -36,7 +37,7 @@ const resolveSdk = namespace => {
 // missing named ESM binding would abort the whole plugin at link time, while
 // this boundary lets registration render an honest fallback instead. Button
 // is optional (WorkspaceButton falls back to a plain button). The floating
-// player remains plugin-owned inside its existing status-bar contribution.
+// lifecycle mounts remain invisible; public ReactDOM portals own plugin-only surfaces.
 const { sdk: SDK, missing: SDK_MISSING, compatible: SDK_COMPATIBLE, optional: SDK_OPTIONAL } = resolveSdk(HermesSDK)
 const atom = SDK.atom
 const useValue = SDK.useValue
@@ -50,6 +51,249 @@ const HOST_NAVIGATE = SDK_OPTIONAL.navigate ? SDK.host.navigate.bind(SDK.host) :
 const ID = 'fluid-music'
 const ROUTE = '/media'
 const SOURCES = { spotify: 'Spotify', radio: 'Live radio', local: 'Local music', youtube: 'YouTube' }
+var FluidMusicDOM = (() => {
+  var __create = Object.create;
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __getProtoOf = Object.getPrototypeOf;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __commonJS = (cb, mod) => function __require() {
+    try {
+      return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+    } catch (e) {
+      throw mod = 0, e;
+    }
+  };
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+    // If the importer is in node compatibility mode or this is not an ESM
+    // file that has been converted to a CommonJS file using a Babel-
+    // compatible transform (i.e. "__esModule" has not been set), then set
+    // "default" to the CommonJS "module.exports" for node compatibility.
+    isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+    mod
+  ));
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // shared-react:fluid-music-shared-react
+  var require_fluid_music_shared_react = __commonJS({
+    "shared-react:fluid-music-shared-react"(exports, module) {
+      module.exports = FluidMusicReact;
+    }
+  });
+
+  // node_modules/react-dom/cjs/react-dom.production.js
+  var require_react_dom_production = __commonJS({
+    "node_modules/react-dom/cjs/react-dom.production.js"(exports) {
+      "use strict";
+      /**
+       * @license React
+       * react-dom.production.js
+       *
+       * Copyright (c) Meta Platforms, Inc. and affiliates.
+       *
+       * This source code is licensed under the MIT license found in the
+       * LICENSE file in the root directory of this source tree.
+       */
+      var React = require_fluid_music_shared_react();
+      function formatProdErrorMessage(code) {
+        var url = "https://react.dev/errors/" + code;
+        if (1 < arguments.length) {
+          url += "?args[]=" + encodeURIComponent(arguments[1]);
+          for (var i = 2; i < arguments.length; i++)
+            url += "&args[]=" + encodeURIComponent(arguments[i]);
+        }
+        return "Minified React error #" + code + "; visit " + url + " for the full message or use the non-minified dev environment for full errors and additional helpful warnings.";
+      }
+      function noop() {
+      }
+      var Internals = {
+        d: {
+          f: noop,
+          r: function() {
+            throw Error(formatProdErrorMessage(522));
+          },
+          D: noop,
+          C: noop,
+          L: noop,
+          m: noop,
+          X: noop,
+          S: noop,
+          M: noop
+        },
+        p: 0,
+        findDOMNode: null
+      };
+      var REACT_PORTAL_TYPE = /* @__PURE__ */ Symbol.for("react.portal");
+      var REACT_RECOVERABLE_TYPE = /* @__PURE__ */ Symbol.for("react.recoverable");
+      var REACT_OPTIMISTIC_KEY = /* @__PURE__ */ Symbol.for("react.optimistic_key");
+      function createPortal$1(children, containerInfo, implementation) {
+        var key = 3 < arguments.length && void 0 !== arguments[3] ? arguments[3] : null;
+        return {
+          $$typeof: REACT_PORTAL_TYPE,
+          key: null == key ? null : key === REACT_OPTIMISTIC_KEY ? REACT_OPTIMISTIC_KEY : "" + key,
+          children,
+          containerInfo,
+          implementation
+        };
+      }
+      var ReactSharedInternals = React.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+      function getCrossOriginStringAs(as, input) {
+        if ("font" === as) return "";
+        if ("string" === typeof input)
+          return "use-credentials" === input ? input : "";
+      }
+      exports.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE = Internals;
+      exports.browser = function(reason) {
+        return { $$typeof: REACT_RECOVERABLE_TYPE, _reason: reason };
+      };
+      exports.createPortal = function(children, container) {
+        var key = 2 < arguments.length && void 0 !== arguments[2] ? arguments[2] : null;
+        if (!container || 1 !== container.nodeType && 9 !== container.nodeType && 11 !== container.nodeType)
+          throw Error(formatProdErrorMessage(299));
+        return createPortal$1(children, container, null, key);
+      };
+      exports.flushSync = function(fn) {
+        var previousTransition = ReactSharedInternals.T, previousUpdatePriority = Internals.p;
+        try {
+          if (ReactSharedInternals.T = null, Internals.p = 2, fn) return fn();
+        } finally {
+          ReactSharedInternals.T = previousTransition, Internals.p = previousUpdatePriority, Internals.d.f();
+        }
+      };
+      exports.preconnect = function(href, options) {
+        "string" === typeof href && (options ? (options = options.crossOrigin, options = "string" === typeof options ? "use-credentials" === options ? options : "" : void 0) : options = null, Internals.d.C(href, options));
+      };
+      exports.prefetchDNS = function(href) {
+        "string" === typeof href && Internals.d.D(href);
+      };
+      exports.preinit = function(href, options) {
+        if ("string" === typeof href && options && "string" === typeof options.as) {
+          var as = options.as, crossOrigin = getCrossOriginStringAs(as, options.crossOrigin), integrity = "string" === typeof options.integrity ? options.integrity : void 0, fetchPriority = "string" === typeof options.fetchPriority ? options.fetchPriority : void 0;
+          "style" === as ? Internals.d.S(
+            href,
+            "string" === typeof options.precedence ? options.precedence : void 0,
+            {
+              crossOrigin,
+              integrity,
+              fetchPriority
+            }
+          ) : "script" === as && Internals.d.X(href, {
+            crossOrigin,
+            integrity,
+            fetchPriority,
+            nonce: "string" === typeof options.nonce ? options.nonce : void 0
+          });
+        }
+      };
+      exports.preinitModule = function(href, options) {
+        if ("string" === typeof href)
+          if ("object" === typeof options && null !== options) {
+            if (null == options.as || "script" === options.as) {
+              var crossOrigin = getCrossOriginStringAs(
+                options.as,
+                options.crossOrigin
+              );
+              Internals.d.M(href, {
+                crossOrigin,
+                integrity: "string" === typeof options.integrity ? options.integrity : void 0,
+                nonce: "string" === typeof options.nonce ? options.nonce : void 0,
+                fetchPriority: "string" === typeof options.fetchPriority ? options.fetchPriority : void 0
+              });
+            }
+          } else null == options && Internals.d.M(href);
+      };
+      exports.preload = function(href, options) {
+        if ("string" === typeof href && "object" === typeof options && null !== options && "string" === typeof options.as) {
+          var as = options.as, crossOrigin = getCrossOriginStringAs(as, options.crossOrigin);
+          Internals.d.L(href, as, {
+            crossOrigin,
+            integrity: "string" === typeof options.integrity ? options.integrity : void 0,
+            nonce: "string" === typeof options.nonce ? options.nonce : void 0,
+            type: "string" === typeof options.type ? options.type : void 0,
+            fetchPriority: "string" === typeof options.fetchPriority ? options.fetchPriority : void 0,
+            referrerPolicy: "string" === typeof options.referrerPolicy ? options.referrerPolicy : void 0,
+            imageSrcSet: "string" === typeof options.imageSrcSet ? options.imageSrcSet : void 0,
+            imageSizes: "string" === typeof options.imageSizes ? options.imageSizes : void 0,
+            media: "string" === typeof options.media ? options.media : void 0
+          });
+        }
+      };
+      exports.preloadModule = function(href, options) {
+        if ("string" === typeof href)
+          if (options) {
+            var crossOrigin = getCrossOriginStringAs(options.as, options.crossOrigin);
+            Internals.d.m(href, {
+              as: "string" === typeof options.as && "script" !== options.as ? options.as : void 0,
+              crossOrigin,
+              integrity: "string" === typeof options.integrity ? options.integrity : void 0,
+              nonce: "string" === typeof options.nonce ? options.nonce : void 0,
+              fetchPriority: "string" === typeof options.fetchPriority ? options.fetchPriority : void 0
+            });
+          } else Internals.d.m(href);
+      };
+      exports.requestFormReset = function(form) {
+        Internals.d.r(form);
+      };
+      exports.unstable_batchedUpdates = function(fn, a) {
+        return fn(a);
+      };
+      exports.useFormState = function(action, initialState, permalink) {
+        return ReactSharedInternals.H.useFormState(action, initialState, permalink);
+      };
+      exports.useFormStatus = function() {
+        return ReactSharedInternals.H.useHostTransitionStatus();
+      };
+      exports.version = "19.3.0";
+    }
+  });
+
+  // node_modules/react-dom/index.js
+  var require_react_dom = __commonJS({
+    "node_modules/react-dom/index.js"(exports, module) {
+      "use strict";
+      function checkDCE() {
+        if (typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ === "undefined" || typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE !== "function") {
+          return;
+        }
+        if (false) {
+          throw new Error("^_^");
+        }
+        try {
+          __REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE(checkDCE);
+        } catch (err) {
+          console.error(err);
+        }
+      }
+      if (true) {
+        checkDCE();
+        module.exports = require_react_dom_production();
+      } else {
+        module.exports = null;
+      }
+    }
+  });
+
+  // fluid-music-portal-entry.js
+  var fluid_music_portal_entry_exports = {};
+  __export(fluid_music_portal_entry_exports, {
+    createPortal: () => import_react_dom.createPortal
+  });
+  var import_react_dom = __toESM(require_react_dom());
+  return __toCommonJS(fluid_music_portal_entry_exports);
+})();
 
 /* PURE_FUNCTIONS_START */
 const LOCAL_AUDIO_EXTENSIONS = /\.(?:aac|flac|m4a|mp3|oga|ogg|opus|wav|webm)$/i
@@ -591,10 +835,16 @@ const RADIO_PRESETS = [
   { source: 'radio', id: 'fluid-paradise', title: 'Radio Paradise', subtitle: 'Eclectic · human selected', streamUrl: 'https://stream.radioparadise.com/aac-128', homepage: 'https://radioparadise.com/' }
 ]
 /* PURE_FUNCTIONS_END */const CSS = `
-.fluid-ui-surface{display:block;width:0;height:0;min-width:0;overflow:visible;flex:none}
+.fluid-ui-surface{display:contents}
 .fluid-engine-runtime{position:fixed;left:-200vw;top:0;width:400px;height:225px;overflow:hidden;opacity:0;pointer-events:none}.fluid-youtube-engine,.fluid-engine-runtime .fluid-youtube-frame-wrap,.fluid-engine-runtime .fluid-youtube-frame{width:400px;height:225px;min-width:400px;min-height:225px}
 .fluid-floating-player{position:fixed;z-index:2147483000;height:60px;margin:0;inset:auto;color:var(--ui-text-primary);font:inherit;pointer-events:auto}.fluid-floating-player *{box-sizing:border-box}.fluid-floating-bar{position:relative;z-index:2;width:100%;height:60px;display:flex;align-items:center;gap:8px;padding:0 9px 0 5px;border:1px solid color-mix(in srgb,var(--ui-accent) 36%,var(--ui-stroke-secondary));border-radius:10px;background:color-mix(in srgb,var(--ui-bg-elevated) 90%,var(--ui-accent));box-shadow:0 10px 30px color-mix(in srgb,var(--ui-bg-elevated) 70%,transparent);touch-action:none}.fluid-player-resize{position:absolute;z-index:6;left:-5px;top:10px;width:10px;height:40px;padding:0;border:0;background:transparent;cursor:ew-resize;touch-action:none}.fluid-player-resize::before{position:absolute;left:4px;top:8px;bottom:8px;width:1px;background:color-mix(in srgb,var(--ui-accent) 48%,var(--ui-stroke-secondary));content:''}.fluid-player-grip{width:15px;height:42px;flex:none;display:grid;grid-template-columns:repeat(2,3px);grid-auto-rows:3px;align-content:center;justify-content:center;gap:3px;border-radius:5px;color:var(--ui-text-tertiary);cursor:grab}.fluid-player-grip i{width:3px;height:3px;border-radius:50%;background:currentColor}.fluid-floating-art{width:40px;height:40px;flex:none;border:1px solid var(--ui-stroke-secondary);border-radius:7px;overflow:hidden;background:color-mix(in srgb,var(--ui-bg-elevated) 86%,var(--ui-accent));display:grid;place-items:center}.fluid-floating-art img{width:100%;height:100%;object-fit:cover}.fluid-now-playing{flex:1 1 0;min-width:0;overflow:hidden;display:grid;align-content:center;gap:2px;padding:0;border:0;background:transparent;color:var(--ui-text-primary);text-align:left;cursor:pointer}.fluid-now-playing strong,.fluid-now-playing small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fluid-now-playing strong{font-size:12px;font-weight:600}.fluid-now-playing small{color:var(--ui-text-secondary);font-size:10px}.fluid-scroll-title{display:block;min-width:0;overflow:hidden;white-space:nowrap}.fluid-title-track{display:block;width:max-content;min-width:100%}.fluid-scroll-title[data-scroll=true] .fluid-title-track{display:flex;gap:28px;animation:fluid-title-marquee 12s linear infinite}.fluid-scroll-title[data-scroll=true] .fluid-title-track>span{flex:none}@keyframes fluid-title-marquee{0%,14%{transform:translateX(0)}86%,100%{transform:translateX(calc(-50% - 14px))}}@media(prefers-reduced-motion:reduce){.fluid-scroll-title[data-scroll=true] .fluid-title-track{animation:none}}.fluid-floating-eq{height:14px;flex:none;display:flex;align-items:flex-end;gap:2px}.fluid-floating-eq i{display:block;width:2px;height:3px;border-radius:1px;background:var(--ui-accent)}.fluid-floating-eq[data-playing=true] i:nth-child(1){height:11px}.fluid-floating-eq[data-playing=true] i:nth-child(2){height:7px}.fluid-floating-eq[data-playing=true] i:nth-child(3){height:14px}.fluid-floating-eq[data-playing=true] i:nth-child(4){height:9px}.fluid-floating-actions{display:flex;align-items:center;gap:5px;flex:none;margin-left:auto}.fluid-floating-play{width:30px;height:30px;min-width:30px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--ui-accent);color:var(--ui-bg-elevated);cursor:pointer}.fluid-floating-play:disabled{cursor:default;opacity:.55}.fluid-overlay-toggle{height:30px;min-width:76px;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 8px;border:1px solid var(--ui-stroke-secondary);border-radius:5px;background:color-mix(in srgb,var(--ui-bg-elevated) 94%,var(--ui-text-primary));color:var(--ui-text-secondary);cursor:pointer}.fluid-overlay-toggle[aria-expanded=true]{border-color:var(--ui-accent);background:color-mix(in srgb,var(--ui-accent) 15%,var(--ui-bg-elevated));color:var(--ui-accent)}.fluid-floating-compact .fluid-floating-art,.fluid-floating-compact .fluid-now-playing small,.fluid-floating-compact .fluid-floating-eq,.fluid-floating-compact .fluid-overlay-toggle span:first-child{display:none}.fluid-floating-compact .fluid-now-playing{max-width:calc(100% - 90px)}.fluid-floating-compact .fluid-floating-bar{gap:5px;padding-right:6px}.fluid-floating-compact .fluid-overlay-toggle{min-width:30px;padding:0 6px}
 .fluid-floating-micro .fluid-now-playing strong{font-size:10px}.fluid-player-popup{position:fixed;z-index:2147483001;display:flex;flex-direction:column;overflow:hidden;inset:auto;margin:0;border:1px solid var(--ui-stroke-secondary);border-radius:10px;background:var(--ui-bg-elevated);color:var(--ui-text-primary);box-shadow:none}.fluid-player-popup[data-open=false]{opacity:0;pointer-events:none}.fluid-popup-header{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-height:39px;padding:5px 8px;border-bottom:1px solid var(--ui-stroke-secondary)}.fluid-popup-actions{display:flex;gap:4px;flex:none}.fluid-popup-actions button{height:28px;min-width:0;padding:0 7px;border:0;border-radius:5px;background:transparent;color:var(--ui-text-secondary);font-size:10px;cursor:pointer}.fluid-popup-actions button:hover,.fluid-popup-actions button[aria-pressed=true]{background:color-mix(in srgb,var(--ui-accent) 12%,var(--ui-bg-elevated));color:var(--ui-text-primary)}.fluid-popup-body{min-height:0;overflow:auto;padding:0}.fluid-popup-body>.fluid-mini-player{container:mini / inline-size;--fm-panel:var(--ui-bg-elevated);--fm-soft:color-mix(in srgb,var(--ui-accent) 12%,var(--ui-bg-elevated));height:auto;min-height:0;max-height:none;background:transparent}.fluid-mini-empty{min-height:72px;margin:0!important;padding:16px 14px;align-items:center}.fluid-mini-empty .fluid-mini-title{font-size:15px;line-height:1.25}.fluid-floating-empty .fluid-floating-art{width:40px;height:40px}.fluid-floating-empty .fluid-now-playing small{display:none}.fluid-popup-body .fluid-mini-controls{display:grid;grid-template-columns:auto minmax(96px,1fr) auto;align-items:center;gap:8px;padding:7px 9px}.fluid-popup-body .fluid-mini-controls .fluid-player-controls{width:auto;gap:3px}.fluid-popup-body .fluid-mini-controls .fluid-player-controls>button{width:28px;height:28px;min-width:28px}.fluid-popup-body .fluid-mini-controls .fluid-player-controls>button:nth-child(2){width:32px;height:32px;min-width:32px}.fluid-popup-body .fluid-mini-controls>.fluid-volume,.fluid-popup-body .fluid-mini-controls>.fluid-mini-volume{width:auto}.fluid-popup-body .fluid-mini-controls>.fluid-mini-links{width:auto}.fluid-status-player{position:fixed;z-index:2147483000;right:12px;bottom:36px;display:flex;align-items:center;gap:4px;width:min(430px,calc(100vw - 24px));height:32px;padding:3px 6px;border:1px solid var(--ui-stroke-secondary);border-radius:8px;background:var(--ui-bg-elevated);color:var(--ui-text-primary);box-shadow:0 8px 24px color-mix(in srgb,var(--ui-bg-elevated) 70%,transparent);font-size:10px;pointer-events:auto;user-select:none;touch-action:none}.fluid-status-title{max-width:150px;flex:1;min-width:40px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ui-text-primary)}.fluid-status-player button{height:18px;min-width:20px;padding:0 3px;border:0;border-radius:3px;background:transparent;color:var(--ui-text-secondary);font-size:9px;cursor:pointer}.fluid-status-player button:hover{background:var(--ui-bg-elevated);color:var(--ui-text-primary)}.fluid-status-mute{display:grid;place-items:center}.fluid-status-mute svg{width:12px;height:12px}.fluid-status-volume{width:72px;height:3px;accent-color:var(--ui-accent)}.fluid-status-undock{padding-inline:5px!important}@media(max-width:700px){.fluid-status-volume{width:48px}.fluid-status-title{max-width:90px}}
+
+.fluid-ui-surface button,.fluid-ui-surface input{-webkit-app-region:no-drag}
+.fluid-ui-surface :focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}
+.fluid-player-popup{pointer-events:auto;font:inherit}
+.fluid-player-popup *{box-sizing:border-box}
+.fluid-status-volume{height:18px;touch-action:none}
 
 .fluid-root,.fluid-dialog,.fluid-mini-player{--fm-panel:var(--ui-bg-secondary);--fm-soft:color-mix(in srgb,var(--ui-accent) 9%,transparent);--fm-line:var(--ui-stroke-secondary);color:var(--ui-text-primary);font-family:inherit;font-size:13px;line-height:1.5}
 .fluid-root{container:fluid / inline-size;height:100%;min-height:0;min-width:0}.fluid-app{height:100%;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:transparent;overflow:hidden}.fluid-root *,.fluid-dialog *,.fluid-mini-player *{box-sizing:border-box}.fluid-root button,.fluid-root input,.fluid-root textarea,.fluid-root select,.fluid-dialog input,.fluid-dialog textarea,.fluid-dialog select{font:inherit}.fluid-root :focus-visible,.fluid-dialog :focus-visible,.fluid-mini-player :focus-visible{outline:2px solid var(--ui-accent);outline-offset:3px}
@@ -675,12 +925,27 @@ const RADIO_PRESETS = [
 .fluid-health-row[data-state=unavailable] .fluid-row-title{color:var(--ui-text-secondary)}
 @container fluid (max-width:580px){.fluid-health-row{grid-template-columns:1fr}.fluid-health-row>.fluid-row-actions{justify-content:flex-start;flex-wrap:wrap}}
 @container fluid (max-width:580px){.fluid-player-extras{padding:4px 0 2px}.fluid-history-filters{flex-direction:column;align-items:stretch}.fluid-bookmark-row{grid-template-columns:auto minmax(0,1fr)}.fluid-bookmark-row>.fluid-row-actions{grid-column:2;justify-content:flex-start;flex-wrap:wrap}}
+/* Now Playing keeps the approved artwork/metadata, seek, transport, download hierarchy. */
+.fluid-popup-body .fluid-mini-body,.fluid-popup-body .fluid-mini-details{padding:12px 14px;overflow:visible}
+.fluid-popup-body .fluid-mini-summary{display:flex;align-items:center;gap:12px;margin:0}
+.fluid-popup-body .fluid-mini-summary .fluid-mini-art{display:grid;width:50px;height:50px;flex:none;margin:0;border-radius:7px}
+.fluid-popup-body .fluid-mini-summary .fluid-mini-title{font-size:16px;line-height:1.3;text-align:left;-webkit-line-clamp:2}
+.fluid-popup-body .fluid-mini-summary .fluid-mini-subtitle{display:block;font-size:11px;margin:6px 0 0;text-align:left}
+.fluid-popup-body .fluid-player-progress{margin:8px 14px 12px;grid-template-columns:36px minmax(0,1fr) 36px;gap:10px}
+.fluid-popup-body .fluid-mini-body>.fluid-player-progress{margin:14px 0 0}
+.fluid-popup-body .fluid-mini-controls{display:grid;grid-template-columns:auto minmax(100px,1fr);align-items:center;gap:12px;padding:10px 14px}
+.fluid-popup-body .fluid-mini-controls .fluid-player-controls{width:auto;gap:4px}
+.fluid-popup-body .fluid-mini-controls>.fluid-volume{width:100%;min-width:0}
+.fluid-popup-body .fluid-mini-controls .fluid-volume-value{display:block}
+.fluid-popup-body .fluid-mini-controls>.fluid-mini-links{grid-column:1/-1;justify-content:flex-start;width:100%;margin:0}
+.fluid-popup-body .fluid-mini-links button{height:26px;min-height:26px;padding:0 8px;font-size:11px;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.fluid-root *,.fluid-mini-player *,.fluid-floating-player *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 `
 
 function Icon({ kind }) {
   const paths = {
     check: 'M5 12l4 4L19 6',
+    stop: 'M6 6h12v12H6z',
     close: 'M6 6l12 12M6 18L18 6', up: 'M6 14l6-6 6 6', down: 'M6 10l6 6 6-6',
     forward: 'M5 12h14M13 6l6 6-6 6', copy: 'M8 8h12v12H8zM4 16V4h12', download: 'M12 3v12M7 10l5 5 5-5M4 17v4h16v-4',
     mute: 'M5 10v4h4l5 4V6l-5 4zM18 9l5 6M23 9l-5 6', wave: 'M3 12h3l2-7 4 14 4-14 2 7h3', device: 'M3 4h18v13H3zM8 21h8M12 17v4',
@@ -1509,10 +1774,12 @@ function createController(ctx, hostCapabilities = {}) {
     }
     if (item.source === 'youtube') {
       armYouTubeQueueGuard(item, token)
+      youtubeHistoryRecorded = false
+      progress.set({ positionMs: 0, durationMs: Math.max(0, Number(item.durationMs) || 0) })
       toggleYouTubeVideo(true)
       youtubeEngine = 'embed'
       watchAttempts = 0
-      youtube.set({ status: 'ready', engine: 'embed', watchUnavailable: false, url: item.url, title: item.title, subtitle: item.subtitle, artwork: item.artwork, durationMs: item.durationMs, playing: false, ended: false, error: '', reason: '', reloadToken: Number(youtube.get().reloadToken) || 0, item })
+      youtube.set({ status: 'loading', ready: false, engine: 'embed', watchUnavailable: false, url: item.url, title: item.title, subtitle: item.subtitle, artwork: item.artwork, durationMs: item.durationMs, playing: false, ended: false, error: '', reason: '', reloadToken: Number(youtube.get().reloadToken) || 0, item })
       progress.set({ positionMs: 0, durationMs: item.durationMs })
       status.set('paused')
       message.set('YouTube is loading in the FluidMusic player pane.')
@@ -1587,6 +1854,9 @@ function createController(ctx, hostCapabilities = {}) {
         return
       }
       if (item.source === 'youtube') {
+        // A transport intent renews the transition, not the selected engine.
+        // Rebind its completion guard or all subsequent iframe states go stale.
+        armYouTubeQueueGuard(item, token)
         const playing = Boolean(youtube.get().playing)
         const sent = youtubeCommandSink ? youtubeCommandSink(playing ? 'pauseVideo' : 'playVideo', []) : false
         if (!sent && token === transition) message.set('The YouTube player is not ready yet. Open the player pane or retry.')
@@ -1607,6 +1877,33 @@ function createController(ctx, hostCapabilities = {}) {
           message.set(error?.message || 'Spotify Connect did not accept the transport request.')
         }
       }
+    })
+  }
+
+  function stopPlayback() {
+    return runTransition(async token => {
+      if (token !== transition) return false
+      const item = current()
+      if (!item) return false
+      if (item.source === 'youtube') {
+        // Stop must not turn the provider's ended acknowledgement into Next.
+        youtubeQueueGuard = null
+        const sent = youtubeCommandSink?.('stopVideo', []) || false
+        if (!sent) message.set('The YouTube player is not ready yet. Retry after it loads.')
+        return sent
+      }
+      if (item.source === 'spotify') {
+        await spotifyRequest('/pause', { method: 'POST', body: spotifyCommandBody() })
+        if (token !== transition) return false
+        await seekTo(0)
+      } else if (item.source === 'local' && audioSource === 'local' && audio) {
+        audio.pause()
+        audio.currentTime = 0
+      } else if (item.source === 'radio') stopInternalAudio()
+      if (token !== transition) return false
+      status.set('paused')
+      progress.set({ ...progress.get(), positionMs: 0 })
+      return true
     })
   }
 
@@ -2065,8 +2362,10 @@ function createController(ctx, hostCapabilities = {}) {
     return imported
   }
 
-  function setWorkspaceView(view) {
+  const workspaceSection = atom('')
+  function setWorkspaceView(view, section = '') {
     const next = isWorkspaceView(view)
+    workspaceSection.set(section)
     workspaceView.set(next)
     ctx.storage.set('workspaceView', next)
   }
@@ -2145,7 +2444,10 @@ function createController(ctx, hostCapabilities = {}) {
     if (state.videoId && state.videoId !== expectedVideoId) return false
     if (state.engine && state.engine !== youtubeEngine) return false
     if (state.kind === 'ready') {
-      youtube.set({ ...youtube.get(), status: 'ready', error: '', reason: '' })
+      youtube.set({ ...youtube.get(), status: 'ready', ready: true, error: '', reason: '' })
+      recordHealth('youtube', 'ready', 'YouTube player is ready.')
+      if (['loading', 'error'].includes(status.get())) status.set('paused')
+      if (/^The YouTube player is not ready yet\./.test(message.get())) message.set('')
       return true
     }
     const guard = youtubeQueueGuard
@@ -2154,14 +2456,17 @@ function createController(ctx, hostCapabilities = {}) {
       const failure = classifyYouTubeFailure(state.kind === 'error' ? { kind: 'player-error', errorCode: state.errorCode } : { kind: 'autoplay-blocked' })
       youtube.set({ ...youtube.get(), status: failure.reason === 'autoplay-blocked' ? 'paused' : 'error', reason: failure.reason, error: failure.message, action: failure.action, retryable: failure.retryable, fallbackEligible: failure.fallbackEligible })
       recordHealth('youtube', failure.retryable ? 'degraded' : 'unavailable', failure.message, failure.action)
+      youtube.set({ ...youtube.get(), playing: false, ended: false })
+      status.set(failure.reason === 'autoplay-blocked' ? 'paused' : 'error')
       if (failure.message) message.set(`${failure.message} ${failure.remedy}`.trim())
       return true
     }
     if (state.kind !== 'state') return false
     const previousYouTube = youtube.get()
     const hasPlaying = typeof state.playing === 'boolean'
+    const hasEnded = typeof state.ended === 'boolean'
     const nextPlaying = hasPlaying ? state.playing : Boolean(previousYouTube.playing)
-    youtube.set({ ...previousYouTube, playing: nextPlaying, ended: state.ended === true })
+    youtube.set({ ...previousYouTube, ready: true, status: 'ready', playing: nextPlaying, ...(hasEnded ? { ended: state.ended } : {}) })
     if (nextPlaying) recordHealth('youtube', 'ready', 'YouTube player reporting playback.')
     const previousProgress = progress.get()
     progress.set({
@@ -2906,11 +3211,11 @@ function createController(ctx, hostCapabilities = {}) {
   }
 
   return {
-    workspaceView, setWorkspaceView, selectedPlaylist, selectPlaylist, undoState, undoPlaylistEdit, toggleMute,
+    workspaceView, workspaceSection, setWorkspaceView, selectedPlaylist, selectPlaylist, undoState, undoPlaylistEdit, toggleMute,
     overlayDocked, overlayPinned, overlayOpen, overlayWidth, overlayPosition, toggleOverlay, setOverlayOpen, setOverlayDocked, setOverlayPinned, setOverlayWidth, setOverlayPosition, persistOverlay,
     playlistItems, enqueuePlaylist, saveQueueAsPlaylist, addManyToPlaylist, removePlaylistItems, deduplicatePlaylist, exportPlaylists, importPlaylists,
     queue, index, favorites, volume, status, message, logs, spotify, spotifyAuth, spotifyDevices, progress, playlists, localTracks, localRoots, history, historyTotal, shuffle, repeat, spotifyAutoplay, youtube, youtubeVideoHidden, spotifyFailure, spotifyLocalCapability, assessSpotifyLocalPlayback,
-    current, add, remove, move, clearQueue, resetSavedRadio, next, previous, playAt, toggle, seekTo, setVolume, setShuffle, setRepeat, setSpotifyAutoplay,
+    current, add, remove, move, clearQueue, resetSavedRadio, next, previous, playAt, toggle, stopPlayback, seekTo, setVolume, setShuffle, setRepeat, setSpotifyAutoplay,
     queueUndo, addNext, removeQueueItems, moveQueueItems, clearUpcoming, undoQueueEdit,
     listeningSessions, saveListeningSession, listeningSessionPreview, restoreListeningSession, deleteListeningSession,
     resumeOffer, bookmarks, sleepTimer, historyRetention, fallbackRootId, spotifyClientId, historyFilters, historyOffset,
@@ -3363,7 +3668,8 @@ function VolumeRange({ controller, className = 'fluid-range', label = 'Player vo
   const begin = event => {
     event.stopPropagation()
     adjusting.current = true
-    setDraft(Math.round(volume * 100))
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    setDraft(Math.round(controller.volume.get() * 100))
   }
   const change = event => {
     const next = Math.max(0, Math.min(100, Number(event.currentTarget.value) || 0))
@@ -3378,7 +3684,7 @@ function VolumeRange({ controller, className = 'fluid-range', label = 'Player vo
   return h('input', {
     className,
     type: 'range', min: 0, max: 100, step: 1, value,
-    onPointerDown: begin, onChange: change, onPointerUp: end, onPointerCancel: end, onBlur: end,
+    onPointerDown: begin, onChange: change, onPointerUp: end, onPointerCancel: end, onLostPointerCapture: end, onBlur: end,
     'aria-label': label,
     'aria-valuetext': `${value} percent`,
   })
@@ -3396,7 +3702,7 @@ function VolumeControl({ controller, compact = false }) {
       label: volume === 0 ? 'Unmute' : 'Mute',
       onClick: () => controller.toggleMute(),
     }),
-    h(VolumeRange, { controller, label: compact ? 'Status bar volume' : 'Player volume' }),
+    h(VolumeRange, { controller, label: 'Player volume' }),
     h('output', { className: 'fluid-volume-value' }, `${Math.round(volume * 100)}%`),
   )
 }
@@ -3467,10 +3773,10 @@ function Transport({ controller }) {
         primary: true,
         disabled: !item,
         onClick: () => void controller.toggle(),
-        'aria-label': ['playing', 'loading'].includes(status) ? 'Pause' : 'Play',
+        'aria-label': status === 'playing' ? 'Pause' : 'Play',
       },
       h(Icon, {
-        kind: ['playing', 'loading'].includes(status) ? 'pause' : 'play',
+        kind: status === 'playing' ? 'pause' : 'play',
       }),
     ),
     capabilities.next && h(Action, {
@@ -5289,6 +5595,7 @@ function MiniControlBar({ controller, playing, onToggle, disabled = false }) {
     h('div', { className: 'fluid-player-controls' },
       h(Action, { compact: true, kind: 'previous', label: 'Previous', disabled: !controller.capabilities().previous, onClick: () => void controller.previous() }),
       h(WorkspaceButton, { primary: true, onClick: onToggle, disabled, 'aria-label': playing ? 'Pause' : 'Play' }, h(Icon, { kind: playing ? 'pause' : 'play' })),
+      h(Action, { compact: true, kind: 'stop', label: 'Stop', disabled: !item, onClick: () => void controller.stopPlayback() }),
       h(Action, { compact: true, kind: 'next', label: 'Next', disabled: !controller.capabilities().next, onClick: () => void controller.next() }),
     ),
     h(VolumeControl, { controller, compact: true }),
@@ -5306,7 +5613,7 @@ function YouTubeTransport({ controller, frameRef, item, controls = true }) {
   const [playing, setPlaying] = useState(false)
   const [ready, setReady] = useState(false)
   const readyRef = useRef(false)
-  const progressRef = useRef({ positionMs: 0, at: 0 })
+  const progressRef = useRef(null)
   const videoId = safeText(item?.id).replace(/^youtube:/, '')
   // Commands are bound to actual player readiness and the frame's real origin;
   // an issued message is an acknowledgement request, not proof of playback.
@@ -5322,6 +5629,7 @@ function YouTubeTransport({ controller, frameRef, item, controls = true }) {
     setPlaying(false)
     setReady(false)
     readyRef.current = false
+    progressRef.current = null
     let live = true
     const receive = event => {
       const frame = frameRef.current
@@ -5334,6 +5642,7 @@ function YouTubeTransport({ controller, frameRef, item, controls = true }) {
         readyRef.current = true
         setReady(true)
         send('setVolume', [Math.round(clampVolume(controller.volume.get()) * 100)])
+        controller.reportYouTubeState({ ...parsed, engine: 'embed' })
         return
       }
       if (parsed.kind === 'state') {
@@ -5343,10 +5652,19 @@ function YouTubeTransport({ controller, frameRef, item, controls = true }) {
         }
         if (typeof parsed.playing !== 'boolean' && Number.isFinite(parsed.positionMs)) {
           const now = performance.now()
-          if (parsed.positionMs > progressRef.current.positionMs + 100 && now - progressRef.current.at < 2_000) parsed.playing = true
-          progressRef.current = { positionMs: parsed.positionMs, at: now }
+          const previous = progressRef.current
+          const sameVideo = previous?.videoId === videoId
+          // Infer only a small forward tick. Large jumps (seeks/restarts) and
+          // stale or backwards samples must not be mistaken for playback.
+          const elapsed = previous ? now - previous.at : 0
+          const delta = previous ? parsed.positionMs - previous.positionMs : 0
+          if (sameVideo && elapsed >= 100 && elapsed < 2_000 && delta > 100 && delta <= elapsed * 2 + 150) parsed.playing = true
+          progressRef.current = { positionMs: parsed.positionMs, at: now, videoId }
         }
-        if (typeof parsed.playing === 'boolean') setPlaying(parsed.playing)
+        if (typeof parsed.playing === 'boolean') {
+          setPlaying(parsed.playing)
+          progressRef.current = null
+        }
       }
       controller.reportYouTubeState({ ...parsed, engine: 'embed' })
     }
@@ -5406,7 +5724,7 @@ function PersistentYouTubeEngine({ controller }) {
       watching
         ? h(OwnedWatchSurface, { controller, item, capability: controller.youtubeWatchCapability(), controlRef: watchControlRef })
         : h(EmbeddedYouTubeFrame, { key: `${item.id}-${youtubeState.reloadToken || 0}`, controller, item, title: item.title || 'YouTube video', frameRef })),
-    !watching && h(YouTubeTransport, { controller, frameRef, item, controls: false }))
+    !watching && h(YouTubeTransport, { key: `${item.id}-${youtubeState.reloadToken || 0}`, controller, frameRef, item, controls: false }))
 }
 
 function MiniPlayer({ controller }) {
@@ -5433,6 +5751,7 @@ function MiniPlayer({ controller }) {
             h('h2', { className: 'fluid-mini-title' }, display?.title || 'YouTube video'),
             h('p', { className: 'fluid-mini-subtitle' }, display?.subtitle || 'YouTube'))),
         youtubeState.status === 'switching' && h('p', { className: 'fluid-muted', role: 'status' }, 'Switching player…'),
+        youtubeState.status === 'loading' && h('p', { className: 'fluid-muted', role: 'status' }, 'Preparing YouTube player…'),
         youtubeState.status === 'error' && youtubeState.error && h('p', { className: 'fluid-error', role: 'alert' }, youtubeState.error),
         youtubeState.status === 'error' && h('div', { className: 'fluid-actions' },
           youtubeState.retryable && h(WorkspaceButton, { onClick: () => void controller.retryYouTube() }, 'Retry'),
@@ -5440,7 +5759,8 @@ function MiniPlayer({ controller }) {
           youtubeState.fallbackEligible && h(WorkspaceButton, { onClick: () => controller.attemptYouTubeWatchFallback() }, 'Try watch fallback'),
           h(WorkspaceButton, { onClick: () => void controller.next() }, 'Skip')),
       ),
-      h(MiniControlBar, { controller, playing: Boolean(youtubeState.playing), disabled: youtubeState.status === 'closed', onToggle: () => void controller.toggle() }),
+      progress.durationMs > 0 && h(SeekBar, { controller }),
+      h(MiniControlBar, { controller, playing: status === 'playing', disabled: !youtubeState.ready, onToggle: () => void controller.toggle() }),
     )
   }
   return h(
@@ -5458,7 +5778,7 @@ function MiniPlayer({ controller }) {
         ? h(SeekBar, { controller })
         : item?.source === 'radio' && h('p', { className: 'fluid-player-hint' }, 'LIVE'),
     ),
-    item && h(MiniControlBar, { controller, playing: ['playing', 'loading'].includes(status), onToggle: () => void controller.toggle() }),
+    item && h(MiniControlBar, { controller, playing: status === 'playing', onToggle: () => void controller.toggle() }),
   )
 }
 function YouTubeControls({ controller, compact = false }) {
@@ -5749,7 +6069,9 @@ function BrowsePage({ controller }) {
 }
 
 function LibraryPage({ controller }) {
-  const [tab, setTab] = useState('spotify')
+  const section = useValue(controller.workspaceSection)
+  const tab = LIBRARY_SECTIONS.some(([id]) => id === section) ? section : 'spotify'
+  const setTab = value => controller.workspaceSection.set(value)
   return h('div', { className: 'fluid-library-page' },
     h(PageHead, { title: 'Library', subtitle: 'Your playlists, files, collections, and listening history in one place.' }),
     h(LibrarySections, { value: tab, onChange: setTab }),
@@ -5806,7 +6128,9 @@ function RecoveryPage({ controller, onOpenDiagnostics }) {
 }
 
 function SettingsPage({ controller }) {
-  const [tab, setTab] = useState('providers')
+  const section = useValue(controller.workspaceSection)
+  const tab = ['providers', 'playback', 'recovery', 'diagnostics'].includes(section) ? section : 'providers'
+  const setTab = value => controller.workspaceSection.set(value)
   const autoplay = useValue(controller.spotifyAutoplay)
   return h('div', {}, h(PageHead, { title: 'Settings', subtitle: 'Connections, playback behavior, and diagnostics.' }), h(SecondaryTabs, { label: 'Settings sections', value: tab, onChange: setTab, items: [['providers', 'Providers'], ['playback', 'Playback'], ['recovery', 'Recovery'], ['diagnostics', 'Diagnostics']] }),
     tab === 'providers' ? h('div', { className: 'fluid-settings-grid' }, h(SpotifyConnection, { controller }), h(YouTubeControls, { controller })) :
@@ -5855,8 +6179,8 @@ function overlayRect(position, width) {
   }
 }
 
-function openMediaView(controller, view) {
-  controller.setWorkspaceView(view)
+function openMediaView(controller, view, section = '') {
+  controller.setWorkspaceView(view, section)
   HOST_NAVIGATE?.(ROUTE)
 }
 
@@ -5870,29 +6194,20 @@ function ScrollingTitle({ text, className = '', strong = false }) {
       scroll && h('span', { 'aria-hidden': true }, value)))
 }
 
-function useVisibleRuntimeNode() {
-  const [node, setNode] = useState(null)
+function usePlayerPortal(className) {
+  // Titlebar contributions own lifetime only. Hermes may park their DOM under
+  // hidden/inert chrome: never rewrite that chrome or inherit its hitboxes.
+  const [node] = useState(() => {
+    const element = document.createElement('div')
+    element.className = className
+    element.dataset.fluidMusicOwned = 'true'
+    return element
+  })
   useEffect(() => {
-    if (!node) return undefined
-    const ownerStyles = []
-    for (let owner = node.parentElement; owner && owner !== document.body; owner = owner.parentElement) {
-      const computed = getComputedStyle(owner)
-      if (computed.display === 'none') {
-        ownerStyles.push({ owner, property: 'display', value: owner.style.getPropertyValue('display'), priority: owner.style.getPropertyPriority('display') })
-        owner.style.setProperty('display', 'contents', 'important')
-      }
-      if (computed.pointerEvents === 'none') {
-        ownerStyles.push({ owner, property: 'pointer-events', value: owner.style.getPropertyValue('pointer-events'), priority: owner.style.getPropertyPriority('pointer-events') })
-        owner.style.setProperty('pointer-events', 'auto', 'important')
-      }
-    }
-    const restoreOwners = () => ownerStyles.forEach(({ owner, property, value, priority }) => {
-      if (value) owner.style.setProperty(property, value, priority)
-      else owner.style.removeProperty(property)
-    })
-    return restoreOwners
+    document.body.append(node)
+    return () => node.remove()
   }, [node])
-  return [node, setNode]
+  return node
 }
 
 function DockedStatusPlayer({ controller }) {
@@ -5901,11 +6216,12 @@ function DockedStatusPlayer({ controller }) {
   const queue = useValue(controller.queue)
   const at = useValue(controller.index)
   const status = useValue(controller.status)
+  const youtube = useValue(controller.youtube)
   const spotify = useValue(controller.spotify)
   const volume = useValue(controller.volume)
   const item = queue[at]
   const title = item?.source === 'spotify' && spotify.title ? spotify.title : item?.title || 'Nothing playing'
-  const playing = ['playing', 'loading'].includes(status)
+  const playing = status === 'playing'
   if (!docked) return null
   const isolate = event => event.stopPropagation()
   return h('div', {
@@ -5921,7 +6237,7 @@ function DockedStatusPlayer({ controller }) {
     onClick: isolate,
   },
     h(ScrollingTitle, { className: 'fluid-status-title', text: title }),
-    h(Action, { compact: true, kind: playing ? 'pause' : 'play', label: playing ? 'Pause' : 'Play', disabled: !mediaCapabilities(item).play, onClick: () => void controller.toggle() }),
+    h(Action, { compact: true, kind: playing ? 'pause' : 'play', label: playing ? 'Pause' : 'Play', disabled: !mediaCapabilities(item).play || (item?.source === 'youtube' && !youtube.ready), onClick: () => void controller.toggle() }),
     h(Action, { compact: true, kind: 'next', label: 'Next', disabled: !mediaCapabilities(item).next, onClick: () => void controller.next() }),
     h('button', { type: 'button', className: 'fluid-status-mute', onClick: () => controller.toggleMute(), 'aria-label': volume > 0 ? 'Mute' : 'Unmute' }, h(Icon, { kind: volume > 0 ? 'volume' : 'mute' })),
     h(VolumeRange, { controller, className: 'fluid-status-volume', label: 'FluidMusic volume' }),
@@ -5929,7 +6245,7 @@ function DockedStatusPlayer({ controller }) {
     h('button', { type: 'button', className: 'fluid-status-undock', onClick: () => controller.setOverlayDocked(false), 'aria-label': 'Undock FluidMusic' }, 'Undock'))
 }
 
-function FloatingPlayerOverlay({ controller }) {
+function FloatingPlayerOverlay({ controller, onGeometryChange }) {
   const docked = useValue(controller.overlayDocked)
   const opened = useValue(controller.overlayOpen)
   const width = useValue(controller.overlayWidth)
@@ -5937,9 +6253,10 @@ function FloatingPlayerOverlay({ controller }) {
   const queue = useValue(controller.queue)
   const at = useValue(controller.index)
   const status = useValue(controller.status)
+  const youtube = useValue(controller.youtube)
   const spotify = useValue(controller.spotify)
   const item = queue[at]
-  const playing = ['playing', 'loading'].includes(status)
+  const playing = status === 'playing'
   const display = item?.source === 'spotify' && spotify.title
     ? { ...item, title: spotify.title, subtitle: spotify.subtitle, artwork: spotify.artwork }
     : item
@@ -5971,6 +6288,7 @@ function FloatingPlayerOverlay({ controller }) {
     const next = overlayRect({ x: start.rect.x + event.clientX - start.x, y: start.rect.y + event.clientY - start.y }, effectiveWidth)
     start.current = next
     setDraftPosition(next)
+    onGeometryChange({ position: next, width: effectiveWidth })
   }
   const endDrag = event => {
     const start = dragRef.current
@@ -5978,6 +6296,7 @@ function FloatingPlayerOverlay({ controller }) {
     dragRef.current = null
     if (start.current) controller.setOverlayPosition(start.current)
     setDraftPosition(null)
+    onGeometryChange(null)
     event.currentTarget.releasePointerCapture?.(event.pointerId)
   }
   const beginResize = event => {
@@ -5996,6 +6315,7 @@ function FloatingPlayerOverlay({ controller }) {
     start.currentPosition = nextPosition
     setDraftWidth(nextWidth)
     setDraftPosition(nextPosition)
+    onGeometryChange({ position: nextPosition, width: nextWidth })
   }
   const endResize = event => {
     const start = resizeRef.current
@@ -6005,6 +6325,7 @@ function FloatingPlayerOverlay({ controller }) {
     if (start.currentPosition) controller.setOverlayPosition(start.currentPosition)
     setDraftWidth(null)
     setDraftPosition(null)
+    onGeometryChange(null)
     event.currentTarget.releasePointerCapture?.(event.pointerId)
   }
   return h('section', {
@@ -6021,28 +6342,31 @@ function FloatingPlayerOverlay({ controller }) {
         (display?.subtitle || item) && h('small', {}, display?.subtitle || sourceLabel(item))),
       h('span', { className: 'fluid-floating-eq', 'data-playing': playing, 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i')),
       h('div', { className: 'fluid-floating-actions' },
-        h('button', { type: 'button', className: 'fluid-floating-play', 'data-overlay-no-drag': '', disabled: !mediaCapabilities(item).play, onClick: () => void controller.toggle(), 'aria-label': playing ? 'Pause' : 'Play', title: playing ? 'Pause' : 'Play' }, h(Icon, { kind: playing ? 'pause' : 'play' })),
+        h('button', { type: 'button', className: 'fluid-floating-play', 'data-overlay-no-drag': '', disabled: !mediaCapabilities(item).play || (item?.source === 'youtube' && !youtube.ready), onClick: () => void controller.toggle(), 'aria-label': playing ? 'Pause' : 'Play', title: playing ? 'Pause' : 'Play' }, h(Icon, { kind: playing ? 'pause' : 'play' })),
         h('button', { type: 'button', className: 'fluid-overlay-toggle', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened, 'aria-label': opened ? 'Close FluidMusic controls' : 'Open FluidMusic controls' }, h('span', {}, 'Controls'), h('span', { 'aria-hidden': true }, opened ? '▾' : '▴')))),
   )
 }
 
-function PlayerMenuPanel({ controller, docked }) {
+function PlayerMenuPanel({ controller, docked, geometry }) {
   const pinned = useValue(controller.overlayPinned)
   const width = useValue(controller.overlayWidth)
   const storedPosition = useValue(controller.overlayPosition)
   const panelRef = useRef(null)
-  const viewportWidth = typeof window === 'undefined' ? 1280 : window.innerWidth
-  const viewportHeight = typeof window === 'undefined' ? 800 : window.innerHeight
-  const popupWidth = Math.min(400, viewportWidth - 16)
-  const rect = overlayRect(storedPosition, width)
+  const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }))
+  useEffect(() => {
+    const resize = () => setViewport({ width: window.innerWidth, height: window.innerHeight })
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
+  const popupWidth = Math.min(400, viewport.width - 16)
+  const rect = overlayRect(geometry?.position ?? storedPosition, geometry?.width ?? width)
   const openUp = rect.y >= 280
-  const popupX = Math.max(8, Math.min(viewportWidth - popupWidth - 8, rect.x + width - popupWidth))
+  const popupX = Math.max(8, Math.min(viewport.width - popupWidth - 8, rect.x + (geometry?.width ?? width) - popupWidth))
   const visibleStyle = docked
-    ? { width: `${popupWidth}px`, right: '12px', bottom: '76px', maxHeight: `${Math.max(180, viewportHeight - 92)}px` }
+    ? { width: `${popupWidth}px`, right: '12px', bottom: '76px', maxHeight: `${Math.min(560, Math.max(0, viewport.height - 92))}px` }
     : openUp
-      ? { width: `${popupWidth}px`, left: `${popupX}px`, bottom: `${viewportHeight - rect.y + 8}px`, maxHeight: `${Math.max(180, rect.y - 8)}px` }
-      : { width: `${popupWidth}px`, left: `${popupX}px`, top: `${rect.y + 68}px`, maxHeight: `${Math.max(180, viewportHeight - rect.y - 76)}px` }
-
+      ? { width: `${popupWidth}px`, left: `${popupX}px`, bottom: `${viewport.height - rect.y + 8}px`, maxHeight: `${Math.min(560, Math.max(0, rect.y - 16))}px` }
+      : { width: `${popupWidth}px`, left: `${popupX}px`, top: `${rect.y + 68}px`, maxHeight: `${Math.min(560, Math.max(0, viewport.height - rect.y - 84))}px` }
   useEffect(() => {
     if (pinned) return undefined
     const dismiss = event => {
@@ -6053,53 +6377,45 @@ function PlayerMenuPanel({ controller, docked }) {
     }
     document.addEventListener('keydown', dismiss)
     document.addEventListener('pointerdown', dismiss)
-    return () => {
-      document.removeEventListener('keydown', dismiss)
-      document.removeEventListener('pointerdown', dismiss)
-    }
+    return () => { document.removeEventListener('keydown', dismiss); document.removeEventListener('pointerdown', dismiss) }
   }, [pinned, controller])
-
   return h('section', {
-    ref: panelRef,
-    className: 'fluid-player-popup',
-    'data-mode': docked ? 'docked' : 'floating',
-    style: visibleStyle,
-    role: 'dialog',
-    'aria-label': `FluidMusic Now Playing · ${docked ? 'docked' : 'floating'}`,
+    ref: panelRef, className: 'fluid-player-popup', 'data-mode': docked ? 'docked' : 'floating', style: visibleStyle,
+    role: 'dialog', 'aria-label': `FluidMusic Now Playing · ${docked ? 'docked' : 'floating'}`,
   },
     h('header', { className: 'fluid-popup-header', 'aria-label': 'FluidMusic destinations' },
       h('div', { className: 'fluid-popup-actions' },
         [['queue', 'Queue'], ['browse', 'Media'], ['settings', 'Settings']].map(([view, label]) => h('button', { type: 'button', key: view, onClick: () => openMediaView(controller, view) }, label)),
         h('button', { type: 'button', onClick: () => controller.setOverlayDocked(!docked) }, docked ? 'Undock' : 'Dock'),
         h('button', { type: 'button', 'aria-pressed': pinned, onClick: () => controller.setOverlayPinned(!pinned) }, pinned ? 'Pinned' : 'Pin'))),
-    h('div', { className: 'fluid-popup-body' }, h(MiniPlayer, { controller })),
-  )
+    h('div', { className: 'fluid-popup-body' }, h(MiniPlayer, { controller })))
 }
 
-function FloatingPlayerMenu({ controller }) {
+function FloatingPlayerMenu({ controller, ...props }) {
   const docked = useValue(controller.overlayDocked)
   const opened = useValue(controller.overlayOpen)
-  return !docked && opened ? h(PlayerMenuPanel, { controller, docked: false }) : null
+  return !docked && opened ? h(PlayerMenuPanel, { controller, docked: false, ...props }) : null
 }
 
-function DockedPlayerMenu({ controller }) {
+function DockedPlayerMenu({ controller, ...props }) {
   const docked = useValue(controller.overlayDocked)
   const opened = useValue(controller.overlayOpen)
-  return docked && opened ? h(PlayerMenuPanel, { controller, docked: true }) : null
+  return docked && opened ? h(PlayerMenuPanel, { controller, docked: true, ...props }) : null
 }
 
 function PersistentEngineSurface({ controller }) {
-  const [, setEngineNode] = useVisibleRuntimeNode()
-  return h('div', { ref: setEngineNode, className: 'fluid-engine-runtime' }, h(PersistentYouTubeEngine, { controller }))
+  const node = usePlayerPortal('fluid-engine-runtime')
+  return FluidMusicDOM.createPortal(h(PersistentYouTubeEngine, { controller }), node)
 }
 
 function PlayerUiSurface({ controller }) {
-  const [, setUiNode] = useVisibleRuntimeNode()
-  return h('div', { ref: setUiNode, className: 'fluid-ui-surface' },
+  const node = usePlayerPortal('fluid-ui-surface')
+  const [geometry, setGeometry] = useState(null)
+  return FluidMusicDOM.createPortal(h(FluidMusicReact.Fragment, {},
     h(DockedStatusPlayer, { controller }),
-    h(FloatingPlayerOverlay, { controller }),
-    h(FloatingPlayerMenu, { controller }),
-    h(DockedPlayerMenu, { controller }))
+    h(FloatingPlayerOverlay, { controller, onGeometryChange: setGeometry }),
+    h(FloatingPlayerMenu, { controller, geometry }),
+    h(DockedPlayerMenu, { controller, geometry })), node)
 }
 
 export default {

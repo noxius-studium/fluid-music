@@ -1,4 +1,5 @@
 import * as HermesSDK from '@hermes/plugin-sdk'
+import * as FluidMusicReact from 'react'
 import { createElement as h, useEffect, useRef, useState } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
@@ -36,7 +37,7 @@ const resolveSdk = namespace => {
 // missing named ESM binding would abort the whole plugin at link time, while
 // this boundary lets registration render an honest fallback instead. Button
 // is optional (WorkspaceButton falls back to a plain button). The floating
-// player remains plugin-owned inside its existing status-bar contribution.
+// lifecycle mounts remain invisible; public ReactDOM portals own plugin-only surfaces.
 const { sdk: SDK, missing: SDK_MISSING, compatible: SDK_COMPATIBLE, optional: SDK_OPTIONAL } = resolveSdk(HermesSDK)
 const atom = SDK.atom
 const useValue = SDK.useValue

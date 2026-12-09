@@ -286,7 +286,9 @@ function BrowsePage({ controller }) {
 }
 
 function LibraryPage({ controller }) {
-  const [tab, setTab] = useState('spotify')
+  const section = useValue(controller.workspaceSection)
+  const tab = LIBRARY_SECTIONS.some(([id]) => id === section) ? section : 'spotify'
+  const setTab = value => controller.workspaceSection.set(value)
   return h('div', { className: 'fluid-library-page' },
     h(PageHead, { title: 'Library', subtitle: 'Your playlists, files, collections, and listening history in one place.' }),
     h(LibrarySections, { value: tab, onChange: setTab }),
@@ -343,7 +345,9 @@ function RecoveryPage({ controller, onOpenDiagnostics }) {
 }
 
 function SettingsPage({ controller }) {
-  const [tab, setTab] = useState('providers')
+  const section = useValue(controller.workspaceSection)
+  const tab = ['providers', 'playback', 'recovery', 'diagnostics'].includes(section) ? section : 'providers'
+  const setTab = value => controller.workspaceSection.set(value)
   const autoplay = useValue(controller.spotifyAutoplay)
   return h('div', {}, h(PageHead, { title: 'Settings', subtitle: 'Connections, playback behavior, and diagnostics.' }), h(SecondaryTabs, { label: 'Settings sections', value: tab, onChange: setTab, items: [['providers', 'Providers'], ['playback', 'Playback'], ['recovery', 'Recovery'], ['diagnostics', 'Diagnostics']] }),
     tab === 'providers' ? h('div', { className: 'fluid-settings-grid' }, h(SpotifyConnection, { controller }), h(YouTubeControls, { controller })) :
@@ -392,8 +396,8 @@ function overlayRect(position, width) {
   }
 }
 
-function openMediaView(controller, view) {
-  controller.setWorkspaceView(view)
+function openMediaView(controller, view, section = '') {
+  controller.setWorkspaceView(view, section)
   HOST_NAVIGATE?.(ROUTE)
 }
 
@@ -407,29 +411,20 @@ function ScrollingTitle({ text, className = '', strong = false }) {
       scroll && h('span', { 'aria-hidden': true }, value)))
 }
 
-function useVisibleRuntimeNode() {
-  const [node, setNode] = useState(null)
+function usePlayerPortal(className) {
+  // Titlebar contributions own lifetime only. Hermes may park their DOM under
+  // hidden/inert chrome: never rewrite that chrome or inherit its hitboxes.
+  const [node] = useState(() => {
+    const element = document.createElement('div')
+    element.className = className
+    element.dataset.fluidMusicOwned = 'true'
+    return element
+  })
   useEffect(() => {
-    if (!node) return undefined
-    const ownerStyles = []
-    for (let owner = node.parentElement; owner && owner !== document.body; owner = owner.parentElement) {
-      const computed = getComputedStyle(owner)
-      if (computed.display === 'none') {
-        ownerStyles.push({ owner, property: 'display', value: owner.style.getPropertyValue('display'), priority: owner.style.getPropertyPriority('display') })
-        owner.style.setProperty('display', 'contents', 'important')
-      }
-      if (computed.pointerEvents === 'none') {
-        ownerStyles.push({ owner, property: 'pointer-events', value: owner.style.getPropertyValue('pointer-events'), priority: owner.style.getPropertyPriority('pointer-events') })
-        owner.style.setProperty('pointer-events', 'auto', 'important')
-      }
-    }
-    const restoreOwners = () => ownerStyles.forEach(({ owner, property, value, priority }) => {
-      if (value) owner.style.setProperty(property, value, priority)
-      else owner.style.removeProperty(property)
-    })
-    return restoreOwners
+    document.body.append(node)
+    return () => node.remove()
   }, [node])
-  return [node, setNode]
+  return node
 }
 
 function DockedStatusPlayer({ controller }) {
@@ -438,11 +433,12 @@ function DockedStatusPlayer({ controller }) {
   const queue = useValue(controller.queue)
   const at = useValue(controller.index)
   const status = useValue(controller.status)
+  const youtube = useValue(controller.youtube)
   const spotify = useValue(controller.spotify)
   const volume = useValue(controller.volume)
   const item = queue[at]
   const title = item?.source === 'spotify' && spotify.title ? spotify.title : item?.title || 'Nothing playing'
-  const playing = ['playing', 'loading'].includes(status)
+  const playing = status === 'playing'
   if (!docked) return null
   const isolate = event => event.stopPropagation()
   return h('div', {
@@ -458,7 +454,7 @@ function DockedStatusPlayer({ controller }) {
     onClick: isolate,
   },
     h(ScrollingTitle, { className: 'fluid-status-title', text: title }),
-    h(Action, { compact: true, kind: playing ? 'pause' : 'play', label: playing ? 'Pause' : 'Play', disabled: !mediaCapabilities(item).play, onClick: () => void controller.toggle() }),
+    h(Action, { compact: true, kind: playing ? 'pause' : 'play', label: playing ? 'Pause' : 'Play', disabled: !mediaCapabilities(item).play || (item?.source === 'youtube' && !youtube.ready), onClick: () => void controller.toggle() }),
     h(Action, { compact: true, kind: 'next', label: 'Next', disabled: !mediaCapabilities(item).next, onClick: () => void controller.next() }),
     h('button', { type: 'button', className: 'fluid-status-mute', onClick: () => controller.toggleMute(), 'aria-label': volume > 0 ? 'Mute' : 'Unmute' }, h(Icon, { kind: volume > 0 ? 'volume' : 'mute' })),
     h(VolumeRange, { controller, className: 'fluid-status-volume', label: 'FluidMusic volume' }),
@@ -466,7 +462,7 @@ function DockedStatusPlayer({ controller }) {
     h('button', { type: 'button', className: 'fluid-status-undock', onClick: () => controller.setOverlayDocked(false), 'aria-label': 'Undock FluidMusic' }, 'Undock'))
 }
 
-function FloatingPlayerOverlay({ controller }) {
+function FloatingPlayerOverlay({ controller, onGeometryChange }) {
   const docked = useValue(controller.overlayDocked)
   const opened = useValue(controller.overlayOpen)
   const width = useValue(controller.overlayWidth)
@@ -474,9 +470,10 @@ function FloatingPlayerOverlay({ controller }) {
   const queue = useValue(controller.queue)
   const at = useValue(controller.index)
   const status = useValue(controller.status)
+  const youtube = useValue(controller.youtube)
   const spotify = useValue(controller.spotify)
   const item = queue[at]
-  const playing = ['playing', 'loading'].includes(status)
+  const playing = status === 'playing'
   const display = item?.source === 'spotify' && spotify.title
     ? { ...item, title: spotify.title, subtitle: spotify.subtitle, artwork: spotify.artwork }
     : item
@@ -508,6 +505,7 @@ function FloatingPlayerOverlay({ controller }) {
     const next = overlayRect({ x: start.rect.x + event.clientX - start.x, y: start.rect.y + event.clientY - start.y }, effectiveWidth)
     start.current = next
     setDraftPosition(next)
+    onGeometryChange({ position: next, width: effectiveWidth })
   }
   const endDrag = event => {
     const start = dragRef.current
@@ -515,6 +513,7 @@ function FloatingPlayerOverlay({ controller }) {
     dragRef.current = null
     if (start.current) controller.setOverlayPosition(start.current)
     setDraftPosition(null)
+    onGeometryChange(null)
     event.currentTarget.releasePointerCapture?.(event.pointerId)
   }
   const beginResize = event => {
@@ -533,6 +532,7 @@ function FloatingPlayerOverlay({ controller }) {
     start.currentPosition = nextPosition
     setDraftWidth(nextWidth)
     setDraftPosition(nextPosition)
+    onGeometryChange({ position: nextPosition, width: nextWidth })
   }
   const endResize = event => {
     const start = resizeRef.current
@@ -542,6 +542,7 @@ function FloatingPlayerOverlay({ controller }) {
     if (start.currentPosition) controller.setOverlayPosition(start.currentPosition)
     setDraftWidth(null)
     setDraftPosition(null)
+    onGeometryChange(null)
     event.currentTarget.releasePointerCapture?.(event.pointerId)
   }
   return h('section', {
@@ -558,28 +559,31 @@ function FloatingPlayerOverlay({ controller }) {
         (display?.subtitle || item) && h('small', {}, display?.subtitle || sourceLabel(item))),
       h('span', { className: 'fluid-floating-eq', 'data-playing': playing, 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i')),
       h('div', { className: 'fluid-floating-actions' },
-        h('button', { type: 'button', className: 'fluid-floating-play', 'data-overlay-no-drag': '', disabled: !mediaCapabilities(item).play, onClick: () => void controller.toggle(), 'aria-label': playing ? 'Pause' : 'Play', title: playing ? 'Pause' : 'Play' }, h(Icon, { kind: playing ? 'pause' : 'play' })),
+        h('button', { type: 'button', className: 'fluid-floating-play', 'data-overlay-no-drag': '', disabled: !mediaCapabilities(item).play || (item?.source === 'youtube' && !youtube.ready), onClick: () => void controller.toggle(), 'aria-label': playing ? 'Pause' : 'Play', title: playing ? 'Pause' : 'Play' }, h(Icon, { kind: playing ? 'pause' : 'play' })),
         h('button', { type: 'button', className: 'fluid-overlay-toggle', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened, 'aria-label': opened ? 'Close FluidMusic controls' : 'Open FluidMusic controls' }, h('span', {}, 'Controls'), h('span', { 'aria-hidden': true }, opened ? '▾' : '▴')))),
   )
 }
 
-function PlayerMenuPanel({ controller, docked }) {
+function PlayerMenuPanel({ controller, docked, geometry }) {
   const pinned = useValue(controller.overlayPinned)
   const width = useValue(controller.overlayWidth)
   const storedPosition = useValue(controller.overlayPosition)
   const panelRef = useRef(null)
-  const viewportWidth = typeof window === 'undefined' ? 1280 : window.innerWidth
-  const viewportHeight = typeof window === 'undefined' ? 800 : window.innerHeight
-  const popupWidth = Math.min(400, viewportWidth - 16)
-  const rect = overlayRect(storedPosition, width)
+  const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }))
+  useEffect(() => {
+    const resize = () => setViewport({ width: window.innerWidth, height: window.innerHeight })
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
+  const popupWidth = Math.min(400, viewport.width - 16)
+  const rect = overlayRect(geometry?.position ?? storedPosition, geometry?.width ?? width)
   const openUp = rect.y >= 280
-  const popupX = Math.max(8, Math.min(viewportWidth - popupWidth - 8, rect.x + width - popupWidth))
+  const popupX = Math.max(8, Math.min(viewport.width - popupWidth - 8, rect.x + (geometry?.width ?? width) - popupWidth))
   const visibleStyle = docked
-    ? { width: `${popupWidth}px`, right: '12px', bottom: '76px', maxHeight: `${Math.max(180, viewportHeight - 92)}px` }
+    ? { width: `${popupWidth}px`, right: '12px', bottom: '76px', maxHeight: `${Math.min(560, Math.max(0, viewport.height - 92))}px` }
     : openUp
-      ? { width: `${popupWidth}px`, left: `${popupX}px`, bottom: `${viewportHeight - rect.y + 8}px`, maxHeight: `${Math.max(180, rect.y - 8)}px` }
-      : { width: `${popupWidth}px`, left: `${popupX}px`, top: `${rect.y + 68}px`, maxHeight: `${Math.max(180, viewportHeight - rect.y - 76)}px` }
-
+      ? { width: `${popupWidth}px`, left: `${popupX}px`, bottom: `${viewport.height - rect.y + 8}px`, maxHeight: `${Math.min(560, Math.max(0, rect.y - 16))}px` }
+      : { width: `${popupWidth}px`, left: `${popupX}px`, top: `${rect.y + 68}px`, maxHeight: `${Math.min(560, Math.max(0, viewport.height - rect.y - 84))}px` }
   useEffect(() => {
     if (pinned) return undefined
     const dismiss = event => {
@@ -590,53 +594,45 @@ function PlayerMenuPanel({ controller, docked }) {
     }
     document.addEventListener('keydown', dismiss)
     document.addEventListener('pointerdown', dismiss)
-    return () => {
-      document.removeEventListener('keydown', dismiss)
-      document.removeEventListener('pointerdown', dismiss)
-    }
+    return () => { document.removeEventListener('keydown', dismiss); document.removeEventListener('pointerdown', dismiss) }
   }, [pinned, controller])
-
   return h('section', {
-    ref: panelRef,
-    className: 'fluid-player-popup',
-    'data-mode': docked ? 'docked' : 'floating',
-    style: visibleStyle,
-    role: 'dialog',
-    'aria-label': `FluidMusic Now Playing · ${docked ? 'docked' : 'floating'}`,
+    ref: panelRef, className: 'fluid-player-popup', 'data-mode': docked ? 'docked' : 'floating', style: visibleStyle,
+    role: 'dialog', 'aria-label': `FluidMusic Now Playing · ${docked ? 'docked' : 'floating'}`,
   },
     h('header', { className: 'fluid-popup-header', 'aria-label': 'FluidMusic destinations' },
       h('div', { className: 'fluid-popup-actions' },
         [['queue', 'Queue'], ['browse', 'Media'], ['settings', 'Settings']].map(([view, label]) => h('button', { type: 'button', key: view, onClick: () => openMediaView(controller, view) }, label)),
         h('button', { type: 'button', onClick: () => controller.setOverlayDocked(!docked) }, docked ? 'Undock' : 'Dock'),
         h('button', { type: 'button', 'aria-pressed': pinned, onClick: () => controller.setOverlayPinned(!pinned) }, pinned ? 'Pinned' : 'Pin'))),
-    h('div', { className: 'fluid-popup-body' }, h(MiniPlayer, { controller })),
-  )
+    h('div', { className: 'fluid-popup-body' }, h(MiniPlayer, { controller })))
 }
 
-function FloatingPlayerMenu({ controller }) {
+function FloatingPlayerMenu({ controller, ...props }) {
   const docked = useValue(controller.overlayDocked)
   const opened = useValue(controller.overlayOpen)
-  return !docked && opened ? h(PlayerMenuPanel, { controller, docked: false }) : null
+  return !docked && opened ? h(PlayerMenuPanel, { controller, docked: false, ...props }) : null
 }
 
-function DockedPlayerMenu({ controller }) {
+function DockedPlayerMenu({ controller, ...props }) {
   const docked = useValue(controller.overlayDocked)
   const opened = useValue(controller.overlayOpen)
-  return docked && opened ? h(PlayerMenuPanel, { controller, docked: true }) : null
+  return docked && opened ? h(PlayerMenuPanel, { controller, docked: true, ...props }) : null
 }
 
 function PersistentEngineSurface({ controller }) {
-  const [, setEngineNode] = useVisibleRuntimeNode()
-  return h('div', { ref: setEngineNode, className: 'fluid-engine-runtime' }, h(PersistentYouTubeEngine, { controller }))
+  const node = usePlayerPortal('fluid-engine-runtime')
+  return FluidMusicDOM.createPortal(h(PersistentYouTubeEngine, { controller }), node)
 }
 
 function PlayerUiSurface({ controller }) {
-  const [, setUiNode] = useVisibleRuntimeNode()
-  return h('div', { ref: setUiNode, className: 'fluid-ui-surface' },
+  const node = usePlayerPortal('fluid-ui-surface')
+  const [geometry, setGeometry] = useState(null)
+  return FluidMusicDOM.createPortal(h(FluidMusicReact.Fragment, {},
     h(DockedStatusPlayer, { controller }),
-    h(FloatingPlayerOverlay, { controller }),
-    h(FloatingPlayerMenu, { controller }),
-    h(DockedPlayerMenu, { controller }))
+    h(FloatingPlayerOverlay, { controller, onGeometryChange: setGeometry }),
+    h(FloatingPlayerMenu, { controller, geometry }),
+    h(DockedPlayerMenu, { controller, geometry })), node)
 }
 
 export default {
