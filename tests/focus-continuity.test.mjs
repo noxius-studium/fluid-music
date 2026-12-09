@@ -86,8 +86,8 @@ const spotifyTrack = (id, title) => ({ source: 'spotify', id, title, uri: `spoti
 // closes, and the workspace view changes. None of these are playback intent.
 function simulateSessionSwitch(controller, label) {
   controller.setPollingOpen(false) // MediaPage unmount (navigate away / session switch)
-  controller.titlebarOpen.set(true)
-  controller.titlebarOpen.set(false)
+  controller.setOverlayOpen(true)
+  controller.setOverlayOpen(false)
   controller.setWorkspaceView('queue')
   controller.setWorkspaceView('library')
   controller.setWorkspaceView('browse')
@@ -163,9 +163,11 @@ test('registration creates exactly one shared controller and the controller neve
   const gate = source.indexOf('if (!SDK_COMPATIBLE)')
   const creation = source.indexOf('const controller = createController(ctx')
   assert.ok(gate >= 0 && creation > gate, 'controller is created only after the SDK capability gate')
-  for (const surface of ['MediaPage', 'TitlebarPlayer', 'MiniPlayer']) {
-    assert.equal((source.match(new RegExp(`render: \\(\\) => h\\(${surface}, \\{ controller \\}\\)`, 'g')) || []).length, 1, `${surface} shares the single controller`)
-  }
+  assert.equal((source.match(/render: \(\) => h\(MediaPage, \{ controller \}\)/g) || []).length, 1, 'MediaPage shares the single controller')
+  assert.equal((source.match(/render: \(\) => h\(StatusBarPlayerSurface, \{ controller \}\)/g) || []).length, 1, 'one plugin-owned status surface shares the controller')
+  const statusSurface = source.slice(source.indexOf('function StatusBarPlayerSurface('), source.indexOf('export default'))
+  assert.match(statusSurface, /h\(DockedStatusPlayer, \{ controller \}\)/)
+  assert.match(statusSurface, /h\(FloatingPlayerOverlay, \{ controller \}\)/)
   assert.ok(!controllerText.includes('.focus('), 'controller region never manipulates focus')
 })
 

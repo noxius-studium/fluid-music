@@ -65,6 +65,10 @@ function HistoryPage({ controller }) {
   const pageStart = total ? offset + 1 : 0
   const pageEnd = offset + entries.length
   return h('section', {},
+    h('div', { className: 'fluid-library-section-head' },
+      h('div', {},
+        h('h2', {}, 'Listening history'),
+        h('p', {}, 'Find a previous listen, filter by source or date, and play it again.'))),
     h('div', { className: 'fluid-compact-toolbar' },
       h('p', { className: 'fluid-muted' }, `${total} recorded play${total === 1 ? '' : 's'}${total ? ` · showing ${pageStart}–${pageEnd}` : ''}`),
       h(WorkspaceButton, { disabled: !total, onClick: () => setConfirmClear(true) }, 'Clear history')),
@@ -217,7 +221,7 @@ function NowPlayingBand({ controller }) {
       h('span', { className: 'fluid-source-chip', 'data-source': item?.source || 'idle' }, item ? sourceLabel(item) : 'FluidMusic'),
       h('h1', { className: 'fluid-now-title' }, display?.title || 'Choose what plays next'),
       h('p', { className: 'fluid-now-subtitle' }, display?.subtitle || 'Spotify, live radio, local music, and embedded YouTube playback.'),
-      item?.source === 'spotify' && h('p', { className: 'fluid-device-line' }, spotify.device ? `Playing on ${spotify.device}` : 'Choose an available Spotify Connect device in Settings.'),
+      item?.source === 'spotify' && h('p', { className: 'fluid-device-line' }, spotify.device ? `Playing on ${spotify.device}` : 'Choose an available Spotify device in Settings.'),
     ),
     h('aside', { className: 'fluid-up-next', 'aria-label': 'Up next preview' },
       h('div', { className: 'fluid-section-head' }, h('h2', { className: 'fluid-section-title' }, 'Up Next'), h('span', {}, `${Math.max(0, queue.length - at - 1)}`)),
@@ -262,6 +266,20 @@ function SecondaryTabs({ label, value, onChange, items }) {
   return h('div', { className: 'fluid-secondary-tabs', role: 'tablist', 'aria-label': label }, items.map(([id, text]) => h('button', { type: 'button', role: 'tab', key: id, 'aria-selected': value === id, onClick: () => onChange(id) }, text)))
 }
 
+const LIBRARY_SECTIONS = [
+  ['spotify', 'Spotify', 'Account playlists'],
+  ['local', 'Local', 'Files and folders'],
+  ['collections', 'Collections', 'Saved by you'],
+  ['history', 'History', 'Recent listens'],
+]
+function LibrarySections({ value, onChange }) {
+  return h('nav', { className: 'fluid-library-nav', role: 'tablist', 'aria-label': 'Library sections' },
+    LIBRARY_SECTIONS.map(([id, label, detail]) => h('button', {
+      type: 'button', role: 'tab', key: id, 'aria-label': label, 'aria-selected': value === id,
+      'data-active': value === id, onClick: () => onChange(id),
+    }, h('strong', {}, label), h('small', {}, detail))))
+}
+
 function BrowsePage({ controller }) {
   const [tab, setTab] = useState('spotify')
   return h('div', {}, h(PageHead, { title: 'Browse', subtitle: 'Search Spotify, YouTube, or live radio.' }), h(SecondaryTabs, { label: 'Browse sources', value: tab, onChange: setTab, items: [['spotify', 'Spotify'], ['youtube', 'YouTube'], ['radio', 'Radio']] }), tab === 'spotify' ? h(SearchPage, { controller }) : tab === 'youtube' ? h(YouTubeControls, { controller }) : h(RadioPage, { controller }))
@@ -269,7 +287,10 @@ function BrowsePage({ controller }) {
 
 function LibraryPage({ controller }) {
   const [tab, setTab] = useState('spotify')
-  return h('div', {}, h(PageHead, { title: 'Library', subtitle: 'Playlists, local music, collections, and listening history.' }), h(SecondaryTabs, { label: 'Library sources', value: tab, onChange: setTab, items: [['spotify', 'Spotify'], ['local', 'Local'], ['collections', 'Collections'], ['history', 'History']] }), tab === 'spotify' ? h(SpotifyLibraryPage, { controller }) : tab === 'local' ? h(LocalPage, { controller }) : tab === 'history' ? h(HistoryPage, { controller }) : h(PlaylistsPage, { controller }))
+  return h('div', { className: 'fluid-library-page' },
+    h(PageHead, { title: 'Library', subtitle: 'Your playlists, files, collections, and listening history in one place.' }),
+    h(LibrarySections, { value: tab, onChange: setTab }),
+    h('section', { className: 'fluid-library-stage' }, tab === 'spotify' ? h(SpotifyLibraryPage, { controller }) : tab === 'local' ? h(LocalPage, { controller }) : tab === 'history' ? h(HistoryPage, { controller }) : h(PlaylistsPage, { controller })))
 }
 
 function RecoveryPage({ controller, onOpenDiagnostics }) {
@@ -354,75 +375,171 @@ function MediaPage({ controller }) {
   const Page = pages[view] || BrowsePage
   return h('div', { className: 'fluid-root' }, h('main', { className: 'fluid-app' },
     h(TopNavigation, { controller, view }),
-    h('section', { className: 'fluid-content' }, h('div', { className: 'fluid-content-inner' }, h(Notice, { controller }), view === 'browse' && h(NowPlayingBand, { controller }), h(Page, { controller }))),
+    h('section', { className: 'fluid-content' }, h('div', { className: 'fluid-content-inner' }, view === 'browse' && h(NowPlayingBand, { controller }), h(Page, { controller }))),
     h(BottomTransport, { controller }),
   ))
 }
 
-function PlayerPopover({ controller, popoverRef }) {
+function overlayRect(position, width) {
+  const viewportWidth = typeof window === 'undefined' ? 1280 : window.innerWidth
+  const viewportHeight = typeof window === 'undefined' ? 800 : window.innerHeight
+  const maxX = Math.max(8, viewportWidth - width - 8)
+  const maxY = Math.max(8, viewportHeight - 60 - 30)
+  const fallback = { x: Math.max(8, viewportWidth - width - 16), y: Math.max(8, viewportHeight - 60 - 38) }
+  return {
+    x: Math.max(8, Math.min(maxX, Number(position?.x) || fallback.x)),
+    y: Math.max(8, Math.min(maxY, Number(position?.y) || fallback.y)),
+  }
+}
+
+function openMediaView(controller, view) {
+  controller.setWorkspaceView(view)
+  HOST_NAVIGATE?.(ROUTE)
+}
+
+function DockedStatusPlayer({ controller }) {
+  const docked = useValue(controller.overlayDocked)
   const queue = useValue(controller.queue)
   const at = useValue(controller.index)
-  const item = queue[at]
-  const progress = useValue(controller.progress)
+  const status = useValue(controller.status)
   const spotify = useValue(controller.spotify)
-  const state = useValue(controller.status)
-  const capabilities = mediaCapabilities(item)
-  const upcoming = queue.slice(at + 1, at + 4)
-  const display = item?.source === 'spotify' && spotify.title ? { ...item, title: spotify.title, subtitle: spotify.subtitle, artwork: spotify.artwork } : item
-  return h('div', { ref: popoverRef, id: 'fluid-title-popover', className: 'fluid-title-popover', role: 'dialog', 'aria-label': 'FluidMusic quick controls' },
-    h('div', { className: 'fluid-popover-now' }, h('div', { className: 'fluid-orbit fluid-orbit-small', 'data-playing': state === 'playing' }, h(Artwork, { item: display, className: 'fluid-orbit-art' })), h('div', { className: 'fluid-row-copy' }, h('span', { className: 'fluid-source-chip', 'data-source': item?.source || 'idle' }, item ? sourceLabel(item) : 'FluidMusic'), h('strong', { className: 'fluid-popover-title' }, display?.title || 'Nothing selected'), h('span', { className: 'fluid-row-detail' }, display?.subtitle || 'Open Media to choose something.'))),
-    item && h(Transport, { controller }),
-    capabilities.seek && progress.durationMs > 0 ? h(SeekBar, { controller }) : item?.source === 'radio' && h('p', { className: 'fluid-live-line' }, 'LIVE'),
-    capabilities.volume && h(VolumeControl, { controller }),
-    item?.source === 'spotify' && h('p', { className: 'fluid-device-line' }, spotify.device || 'No confirmed Connect device'),
-    upcoming.length > 0 && h('section', { className: 'fluid-popover-upnext', 'aria-label': 'Up next preview' }, h('h3', {}, 'Up Next'), upcoming.map((next, offset) => h('button', { type: 'button', className: 'fluid-next-row', key: `${next.id}-${offset}`, title: next.title, 'aria-label': `Play ${next.title}`, onClick: () => void controller.playAt(at + offset + 1) }, h('span', {}, h('strong', {}, next.title), h('small', {}, sourceLabel(next)))))),
-    h(Notice, { controller }),
-    h('div', { className: 'fluid-source-shortcuts' }, h(WorkspaceButton, { onClick: () => { controller.setWorkspaceView('browse'); HOST_NAVIGATE?.(ROUTE) } }, 'YouTube in Media'), h(WorkspaceButton, { onClick: () => { controller.setWorkspaceView('queue'); HOST_NAVIGATE?.(ROUTE) } }, 'Open Queue'), h(WorkspaceButton, { disabled: !HOST_NAVIGATE, title: HOST_NAVIGATE ? 'Open Media' : 'Host navigation is unavailable on this build', onClick: () => HOST_NAVIGATE?.(ROUTE) }, 'Open Media')),
+  const volume = useValue(controller.volume)
+  const item = queue[at]
+  const title = item?.source === 'spotify' && spotify.title ? spotify.title : item?.title || 'Nothing playing'
+  const playing = ['playing', 'loading'].includes(status)
+  if (!docked) return null
+  return h('div', { className: 'fluid-status-player', 'aria-label': 'FluidMusic controls' },
+    h('span', { className: 'fluid-status-title', title }, title),
+    h(Action, { compact: true, kind: playing ? 'pause' : 'play', label: playing ? 'Pause' : 'Play', disabled: !mediaCapabilities(item).play, onClick: () => void controller.toggle() }),
+    h(Action, { compact: true, kind: 'next', label: 'Next', disabled: !mediaCapabilities(item).next, onClick: () => void controller.next() }),
+    h('button', { type: 'button', className: 'fluid-status-mute', onClick: () => controller.toggleMute(), 'aria-label': volume > 0 ? 'Mute' : 'Unmute' }, h(Icon, { kind: volume > 0 ? 'volume' : 'mute' })),
+    h('input', { className: 'fluid-status-volume', type: 'range', min: 0, max: 1, step: .01, value: volume, onChange: event => controller.setVolume(event.target.value), 'aria-label': 'FluidMusic volume' }),
+    h('button', { type: 'button', className: 'fluid-status-undock', onClick: () => controller.setOverlayDocked(false), 'aria-label': 'Undock FluidMusic' }, 'Undock'))
+}
+
+function FloatingPlayerOverlay({ controller }) {
+  const docked = useValue(controller.overlayDocked)
+  const pinned = useValue(controller.overlayPinned)
+  const opened = useValue(controller.overlayOpen)
+  const width = useValue(controller.overlayWidth)
+  const storedPosition = useValue(controller.overlayPosition)
+  const queue = useValue(controller.queue)
+  const at = useValue(controller.index)
+  const status = useValue(controller.status)
+  const spotify = useValue(controller.spotify)
+  const item = queue[at]
+  const playing = ['playing', 'loading'].includes(status)
+  const display = item?.source === 'spotify' && spotify.title
+    ? { ...item, title: spotify.title, subtitle: spotify.subtitle, artwork: spotify.artwork }
+    : item
+  const rootRef = useRef(null)
+  const dragRef = useRef(null)
+  const resizeRef = useRef(null)
+  const rect = overlayRect(storedPosition, width)
+
+  useEffect(() => {
+    const next = overlayRect(storedPosition, width)
+    if (!storedPosition || next.x !== storedPosition.x || next.y !== storedPosition.y) controller.setOverlayPosition(next)
+    const resize = () => controller.setOverlayPosition(overlayRect(controller.overlayPosition.get(), controller.overlayWidth.get()))
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [controller, storedPosition?.x, storedPosition?.y, width])
+
+  useEffect(() => {
+    if (!opened || pinned) return undefined
+    const dismiss = event => {
+      if (event.type === 'keydown' && event.key !== 'Escape') return
+      if (event.type === 'pointerdown' && rootRef.current?.contains(event.target)) return
+      controller.setOverlayOpen(false)
+    }
+    document.addEventListener('keydown', dismiss)
+    document.addEventListener('pointerdown', dismiss)
+    return () => {
+      document.removeEventListener('keydown', dismiss)
+      document.removeEventListener('pointerdown', dismiss)
+    }
+  }, [opened, pinned, controller])
+
+  if (docked) return null
+  const popupWidth = Math.min(400, (typeof window === 'undefined' ? 424 : window.innerWidth) - 16)
+  const popupLeft = Math.max(8, Math.min((typeof window === 'undefined' ? 1280 : window.innerWidth) - popupWidth - 8, rect.x + width - popupWidth)) - rect.x
+  const openUp = rect.y >= 280
+  const popupMaxHeight = Math.max(180, openUp ? rect.y - 8 : (typeof window === 'undefined' ? 800 : window.innerHeight) - rect.y - 68)
+  const beginDrag = event => {
+    if (event.button !== 0 || event.target.closest('button,input,a,[data-overlay-no-drag]')) return
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, rect }
+    event.preventDefault()
+  }
+  const moveDrag = event => {
+    const start = dragRef.current
+    if (!start || event.pointerId !== start.id) return
+    controller.setOverlayPosition(overlayRect({ x: start.rect.x + event.clientX - start.x, y: start.rect.y + event.clientY - start.y }, width))
+  }
+  const endDrag = event => {
+    if (!dragRef.current || event.pointerId !== dragRef.current.id) return
+    dragRef.current = null
+    event.currentTarget.releasePointerCapture?.(event.pointerId)
+  }
+  const beginResize = event => {
+    if (event.button !== 0) return
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    resizeRef.current = { id: event.pointerId, x: event.clientX, width, right: rect.x + width, y: rect.y }
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  const moveResize = event => {
+    const start = resizeRef.current
+    if (!start || event.pointerId !== start.id) return
+    const nextWidth = Math.max(160, Math.min(400, start.width + start.x - event.clientX))
+    controller.setOverlayWidth(nextWidth)
+    controller.setOverlayPosition(overlayRect({ x: start.right - nextWidth, y: start.y }, nextWidth))
+  }
+  const endResize = event => {
+    if (!resizeRef.current || event.pointerId !== resizeRef.current.id) return
+    resizeRef.current = null
+    event.currentTarget.releasePointerCapture?.(event.pointerId)
+  }
+  const dock = async () => {
+    if (item?.source === 'youtube' && playing) await controller.toggle()
+    controller.setOverlayDocked(true)
+  }
+
+  return h('section', {
+    ref: rootRef,
+    className: `fluid-floating-player${width < 285 ? ' fluid-floating-compact' : ''}${width < 205 ? ' fluid-floating-micro' : ''}${item ? '' : ' fluid-floating-empty'}`,
+    style: { width: `${width}px`, left: `${rect.x}px`, top: `${rect.y}px` },
+    'aria-label': 'FluidMusic floating player',
+  },
+    h('button', { type: 'button', className: 'fluid-player-resize', onPointerDown: beginResize, onPointerMove: moveResize, onPointerUp: endResize, onPointerCancel: endResize, 'aria-label': 'Resize FluidMusic player' }),
+    h('div', { className: 'fluid-floating-bar', onPointerDown: beginDrag, onPointerMove: moveDrag, onPointerUp: endDrag, onPointerCancel: endDrag },
+      h('span', { className: 'fluid-player-grip', 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i'), h('i'), h('i')),
+      h(Artwork, { item: display, className: 'fluid-floating-art' }),
+      h('button', { type: 'button', className: 'fluid-now-playing', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened },
+        h('strong', {}, display?.title || 'Nothing playing'),
+        (display?.subtitle || item) && h('small', {}, display?.subtitle || sourceLabel(item))),
+      h('span', { className: 'fluid-floating-eq', 'data-playing': playing, 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i')),
+      h('div', { className: 'fluid-floating-actions' },
+        h('button', { type: 'button', className: 'fluid-floating-play', 'data-overlay-no-drag': '', disabled: !mediaCapabilities(item).play, onClick: () => void controller.toggle(), 'aria-label': playing ? 'Pause' : 'Play', title: playing ? 'Pause' : 'Play' }, h(Icon, { kind: playing ? 'pause' : 'play' })),
+        h('button', { type: 'button', className: 'fluid-overlay-toggle', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened, 'aria-label': opened ? 'Close FluidMusic controls' : 'Open FluidMusic controls' }, h('span', {}, 'Controls'), h('span', { 'aria-hidden': true }, opened ? '▾' : '▴')))),
+    opened && h('div', {
+      className: `fluid-player-popup ${openUp ? 'fluid-popup-up' : 'fluid-popup-down'}`,
+      style: { width: `${popupWidth}px`, left: `${popupLeft}px`, maxHeight: `${popupMaxHeight}px` },
+      role: 'dialog', 'aria-label': 'FluidMusic Now Playing',
+    },
+      h('header', { className: 'fluid-popup-header', 'aria-label': 'FluidMusic destinations' },
+        h('div', { className: 'fluid-popup-actions' },
+          [['queue', 'Queue'], ['browse', 'Media'], ['settings', 'Settings']].map(([view, label]) => h('button', { type: 'button', key: view, onClick: () => openMediaView(controller, view) }, label)),
+          h('button', { type: 'button', onClick: () => void dock() }, 'Dock'),
+          h('button', { type: 'button', 'aria-pressed': pinned, onClick: () => controller.setOverlayPinned(!pinned) }, pinned ? 'Pinned' : 'Pin'))),
+      h('div', { className: 'fluid-popup-body' }, h(MiniPlayer, { controller }))),
   )
 }
 
-function TitlebarPlayer({ controller }) {
-  const queue = useValue(controller.queue)
-  const at = useValue(controller.index)
-  const state = useValue(controller.status)
-  const spotify = useValue(controller.spotify)
-  const open = useValue(controller.titlebarOpen)
-  const rootRef = useRef(null)
-  const triggerRef = useRef(null)
-  const popoverRef = useRef(null)
-  const item = queue[at]
-  const title = item?.source === 'spotify' && spotify.title ? spotify.title : item?.title || 'FluidMusic'
-  useEffect(() => {
-    if (!open) return undefined
-    const trigger = triggerRef.current
-    const popover = popoverRef.current
-    popover?.querySelector('button:not([disabled]), input:not([disabled]), [tabindex="0"]')?.focus()
-    const dismiss = () => controller.titlebarOpen.set(false)
-    const onKeyDown = event => { if (event.key === 'Escape') { event.preventDefault(); dismiss() } }
-    const onPointerDown = event => {
-      if (!rootRef.current?.contains(event.target)) {
-        // Keep focus on the trigger across an outside dismissal: the browser's
-        // default pointerdown handling would otherwise blur it to the surface.
-        event.preventDefault()
-        dismiss()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      document.removeEventListener('pointerdown', onPointerDown)
-      if (trigger instanceof HTMLElement && trigger.isConnected) {
-        trigger.focus()
-        setTimeout(() => trigger.isConnected && trigger.focus(), 0)
-      }
-    }
-  }, [open, controller])
-  return h('div', { ref: rootRef, className: 'fluid-titlebar' },
-    h(Button || 'button', { ref: triggerRef, type: 'button', ...(Button ? { variant: 'ghost', size: 'micro' } : {}), className: 'fluid-titlebar-summary', title, 'aria-expanded': open, 'aria-haspopup': 'dialog', 'aria-controls': open ? 'fluid-title-popover' : undefined, onClick: () => controller.titlebarOpen.set(!open) }, h('span', { className: 'fluid-status-dot', 'data-state': state, 'aria-hidden': true }), h('span', { className: 'fluid-titlebar-source' }, item ? sourceLabel(item) : 'Media'), h('span', { className: 'fluid-titlebar-title' }, title)),
-    mediaCapabilities(item).play && h(Action, { compact: true, kind: ['playing', 'loading'].includes(state) ? 'pause' : 'play', label: ['playing', 'loading'].includes(state) ? 'Pause' : 'Play', onClick: () => void controller.toggle() }),
-    open && h(PlayerPopover, { controller, popoverRef }),
-  )
+function StatusBarPlayerSurface({ controller }) {
+  return h('div', { className: 'fluid-status-surface' },
+    h(DockedStatusPlayer, { controller }),
+    h(FloatingPlayerOverlay, { controller }))
 }
 
 export default {
@@ -450,12 +567,6 @@ export default {
     }
     const controller = createController(ctx, { watchCapability: youTubeWatchCapability(SDK) })
     ctx.register({ id: 'media-route', area: ROUTES_AREA, data: { path: ROUTE }, render: () => h(MediaPage, { controller }) })
-    if (TITLEBAR_RIGHT != null) {
-      ctx.register({ id: 'media-titlebar', area: TITLEBAR_RIGHT, order: 18, render: () => h(TitlebarPlayer, { controller }) })
-    }
-    // One dockable pane for every source. 320px is the audio-only target width;
-    // 420px keeps the YouTube video above its 200px minimum plus controls. The
-    // pane itself declares shorter-height behavior honestly (see CSS).
-    ctx.register({ id: 'mini-player', area: 'panes', title: 'FluidMusic player', data: { placement: 'right', width: '320px', height: '420px' }, render: () => h(MiniPlayer, { controller }) })
+    ctx.register({ id: 'fluid-music-player', area: STATUSBAR_RIGHT, order: 18, render: () => h(StatusBarPlayerSurface, { controller }), data: { toggleLabel: 'FluidMusic player' } })
   },
 }

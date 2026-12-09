@@ -818,7 +818,8 @@ test('workspace navigation, auth/device normalizers, queue settings, and diagnos
   assert.match(source, /fluid-music-youtube/)
   assert.match(source, /id: 'media-route', area: ROUTES_AREA/)
   assert.doesNotMatch(source, /SIDEBAR_NAV_AREA/, 'no extra permanent sidebar row (design contract)')
-  assert.match(source, /TITLEBAR_AREAS\.right/)
+  assert.match(source, /area: STATUSBAR_RIGHT/)
+  assert.match(source, /render: \(\) => h\(StatusBarPlayerSurface, \{ controller \}\)/)
 })
 
 test('chat focus and surface changes cannot mutate the selected YouTube occurrence or issue commands', async () => {
@@ -836,8 +837,8 @@ test('chat focus and surface changes cannot mutate the selected YouTube occurren
     harness.ctx.focusedSessionId = 'chat-b'
     harness.ctx.activeSessionId = 'chat-c'
     harness.ctx.events?.emit?.('session:focus', 'chat-b')
-    c.titlebarOpen.set(true)
-    c.titlebarOpen.set(false)
+    c.setOverlayOpen(true)
+    c.setOverlayOpen(false)
     c.setPollingOpen(false)
     c.setPollingOpen(true)
     c.setWorkspaceView('queue')
@@ -983,9 +984,9 @@ test('no controller-side YouTube polling exists and compact surfaces create no o
     c.addYouTubeItem({ source: 'youtube', url: 'https://www.youtube.com/watch?v=abcdefghijk', title: 'Night set' }, true)
     await new Promise(resolve => setImmediate(resolve))
     assert.equal(timers.find(timer => timer.ms === 2000), undefined, 'the retired owned-tab poll is gone; embed observation is surface-owned')
-    c.titlebarOpen.set(true)
+    c.setOverlayOpen(true)
     c.setPollingOpen(true)
-    c.titlebarOpen.set(false)
+    c.setOverlayOpen(false)
     c.setPollingOpen(false)
     assert.equal(timers.find(timer => timer.ms === 2000), undefined)
     assert.ok(timers.some(timer => timer.ms === 20000 && !timer.cleared), 'Spotify observation continues at the closed cadence')
@@ -1045,7 +1046,7 @@ test('Spotify discovery copy never promises forbidden FluidMusic collection save
   assert.doesNotMatch(source, /Save individual tracks or whole contexts/)
   assert.doesNotMatch(source, /Save tracks to FluidMusic to build a mixed collection/)
   assert.match(source, /Play Spotify results now or add them to your temporary Up Next queue/)
-  assert.match(source, /Your Spotify playlists stay on Spotify/)
+  assert.match(source, /Browse playlists from your Spotify account/)
 })
 
 test('YouTube controller transport never mutates media, issues provider commands, or scripts a Browser', async () => {

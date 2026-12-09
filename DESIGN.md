@@ -116,6 +116,10 @@ components:
 
 # Design System: FluidMusic Night Radio
 
+> **0.6.0 player-surface override:** the floating 60px player, Now Playing popup,
+> and docked status controls supersede older titlebar-popover and dockable
+> mini-player wording below. The historical workspace guidance remains useful.
+
 ## Overview
 
 **Creative North Star: "Night Radio"**

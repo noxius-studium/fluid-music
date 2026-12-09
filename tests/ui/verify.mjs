@@ -18,8 +18,8 @@ const bundled = await build({
   alias: { '@hermes/plugin-sdk': `${root}tests/ui/sdk-fixture.js` },
 })
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>FluidMusic isolated UI</title><style>
-:root{--ui-bg-primary:#0b1220;--ui-bg-secondary:#151c29;--ui-bg-elevated:#151c29;--ui-text-primary:#f3f0e8;--ui-text-secondary:#aab2c2;--ui-text-tertiary:#7f899d;--ui-text-quaternary:#667085;--ui-stroke-secondary:#2b3548;--ui-accent:#9b8cff;--font-mono:monospace;font:13px/1.5 system-ui;color:var(--ui-text-primary);background:var(--ui-bg-primary)}*{box-sizing:border-box}html,body{margin:0;height:100%}body{display:grid;grid-template-rows:40px minmax(0,1fr);overflow:hidden}#host-title{display:flex;align-items:center;justify-content:flex-end;padding:0 12px;border-bottom:1px solid var(--ui-stroke-secondary);background:#0e1522}#surface{display:flex;min-height:0}#workspace{flex:1;min-width:0;height:100%}#pane{width:320px;height:420px;display:block;align-self:end}.test-button{font:12px system-ui;color:var(--ui-text-primary);background:var(--ui-bg-secondary);border:1px solid var(--ui-stroke-secondary);padding:7px 10px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;gap:5px}.test-button[data-variant=default]{background:#ff786c;color:#10131b;border-color:#ff786c}.test-button[data-variant=ghost]{background:transparent;border-color:transparent}.test-button[data-size=icon-xs]{width:28px;height:28px;padding:5px}.test-button:disabled{opacity:.45}.fluid-sleep-chip{background:var(--ui-bg-secondary);border:1px solid var(--ui-stroke-secondary);border-radius:5px;padding:4px 8px}.test-work{padding:60px}
-</style></head><body><div id="host-title"><div id="titlebar"></div></div><div id="surface"><div id="workspace"></div><aside id="pane"></aside></div><script src="/bundle.js"></script></body></html>`
+:root{--ui-bg-primary:#0b1220;--ui-bg-secondary:#151c29;--ui-bg-elevated:#202938;--ui-bg-surface:#111827;--ui-text-primary:#f3f0e8;--ui-text-secondary:#aab2c2;--ui-text-tertiary:#7f899d;--ui-text-quaternary:#667085;--ui-stroke-secondary:#2b3548;--ui-accent:#9b8cff;--font-mono:monospace;font:13px/1.5 system-ui;color:var(--ui-text-primary);background:var(--ui-bg-primary)}*{box-sizing:border-box}html,body{margin:0;height:100%}body{display:grid;grid-template-rows:minmax(0,1fr) 24px;overflow:hidden}#surface{display:flex;min-height:0}#workspace{flex:1;min-width:0;height:100%}#status-shell{display:flex;align-items:center;justify-content:flex-end;padding:0 8px;border-top:1px solid var(--ui-stroke-secondary);background:var(--ui-bg-secondary)}.test-button{font:12px system-ui;color:var(--ui-text-primary);background:var(--ui-bg-secondary);border:1px solid var(--ui-stroke-secondary);padding:7px 10px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;gap:5px}.test-button[data-variant=default]{background:var(--ui-accent);color:var(--ui-bg-primary);border-color:var(--ui-accent)}.test-button[data-variant=ghost]{background:transparent;border-color:transparent}.test-button[data-size=icon-xs]{width:28px;height:28px;padding:5px}.test-button:disabled{opacity:.45}.fluid-sleep-chip{background:var(--ui-bg-secondary);border:1px solid var(--ui-stroke-secondary);border-radius:5px;padding:4px 8px}.test-work{padding:60px}
+</style></head><body><div id="surface"><div id="workspace"></div></div><div id="status-shell"><div id="statusbar"></div></div><div id="overlay"></div><script src="/bundle.js"></script></body></html>`
 const server = createServer((req, res) => {
   res.setHeader('Content-Type', req.url === '/bundle.js' ? 'application/javascript' : 'text/html')
   res.end(req.url === '/bundle.js' ? bundled.outputFiles[0].text : html)
@@ -38,144 +38,127 @@ try {
   await page.waitForFunction(() => Boolean(window.fixture))
   await page.evaluate(() => window.fixture.seed())
   await page.locator('.fluid-now-band').waitFor()
-  const mini = page.locator('#pane .fluid-mini-player')
-  await mini.waitFor()
-  assert.equal(
-    await mini.locator('.fluid-mini-body').isHidden(),
-    true,
-    'mini player starts controls-only',
-  )
-  const controls = mini.locator('.fluid-mini-controls')
-  const geometry = await controls.evaluate((el) => {
-    const player = el.closest('.fluid-mini-player').getBoundingClientRect()
-    const bounds = el.getBoundingClientRect()
-    const playerStyle = getComputedStyle(el.closest('.fluid-mini-player'))
-    return {
-      clientHeight: el.clientHeight,
-      scrollHeight: el.scrollHeight,
-      childBottom: Math.max(
-        ...[...el.children].map((child) => child.getBoundingClientRect().bottom),
-      ),
-      bottom: bounds.bottom,
-      contentBottom: player.bottom - Number.parseFloat(playerStyle.paddingBottom || '0'),
-    }
+  const floating = page.locator('.fluid-floating-player')
+  await floating.waitFor()
+  const initial = await floating.evaluate((el) => {
+    const rect = el.getBoundingClientRect()
+    return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
   })
-  assert.ok(
-    geometry.scrollHeight <= geometry.clientHeight,
-    `mini controls clip ${geometry.scrollHeight - geometry.clientHeight}px`,
-  )
-  assert.ok(
-    geometry.childBottom <= geometry.bottom + 1,
-    'every mini control row stays inside the footer',
-  )
-  assert.ok(
-    Math.abs(geometry.bottom - geometry.contentBottom) <= 1,
-    `mini controls end at ${geometry.bottom}, content box ends at ${geometry.contentBottom}`,
-  )
-  const hitTargets = await controls
-    .locator('.fluid-player-controls > button')
-    .evaluateAll((buttons) =>
-      buttons.map((button) => ({
-        width: button.getBoundingClientRect().width,
-        height: button.getBoundingClientRect().height,
-      })),
-    )
-  assert.ok(
-    hitTargets.every((rect) => rect.width >= 32 && rect.height >= 32),
-    JSON.stringify(hitTargets),
-  )
-  await page.evaluate(() => window.fixture.selectYouTube())
-  const download = controls.getByRole('button', { name: 'Download YouTube sample locally' })
-  await download.waitFor({ state: 'visible' })
-  const linkGeometry = await controls
-    .locator('.fluid-mini-links')
-    .evaluate((el) => ({ clientWidth: el.clientWidth, scrollWidth: el.scrollWidth }))
-  assert.ok(
-    linkGeometry.scrollWidth <= linkGeometry.clientWidth,
-    `YouTube download row overflows by ${linkGeometry.scrollWidth - linkGeometry.clientWidth}px`,
-  )
-  await controls.getByRole('button', { name: 'Show player details' }).click()
-  assert.equal(await mini.locator('.fluid-mini-details').isVisible(), true)
-  await controls.getByRole('button', { name: 'Hide player details' }).click()
-  assert.equal(await mini.locator('.fluid-mini-details').isHidden(), true)
-  await page.screenshot({ path: `${review}/mini-player-controls-only.png`, fullPage: true })
-  await page.locator('#pane').evaluate((el) => {
-    el.style.display = 'none'
+  assert.equal(initial.height, 60, 'floating player is exactly 60px high')
+  assert.ok(initial.width >= 160 && initial.width <= 400, JSON.stringify(initial))
+  const floatingFinish = await floating.locator('.fluid-floating-bar').evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { background: style.backgroundColor, shadow: style.boxShadow }
   })
-  assert.equal(await page.locator('[aria-label="Persistent player"]').count(), 0)
-  assert.equal(await page.locator('#status').count(), 0)
-  assert.deepEqual(await page.locator('.fluid-primary-nav .fluid-nav-button').allTextContents(), [
-    'Browse',
-    'Library',
-    'Queue',
-    'Settings',
-  ])
+  assert.ok(!floatingFinish.background.includes('/ 0.'), floatingFinish.background)
+  assert.notEqual(floatingFinish.shadow, 'none')
+  assert.equal(await floating.getByRole('button', { name: 'Play', exact: true }).count(), 1)
+  assert.equal(await floating.getByText('Controls', { exact: true }).count(), 1)
+  const actionAlignment = await floating.evaluate((el) => {
+    const bar = el.querySelector('.fluid-floating-bar').getBoundingClientRect()
+    const actions = el.querySelector('.fluid-floating-actions').getBoundingClientRect()
+    return { barRight: bar.right, actionsRight: actions.right }
+  })
+  assert.ok(Math.abs(actionAlignment.barRight - actionAlignment.actionsRight) <= 10, JSON.stringify(actionAlignment))
 
-  await page.locator('#titlebar .fluid-titlebar-summary').click()
-  await page.getByRole('dialog', { name: 'FluidMusic quick controls' }).waitFor()
-  assert.equal(
-    await page
-      .getByRole('dialog', { name: 'FluidMusic quick controls' })
-      .evaluate((el) => el.contains(document.activeElement)),
-    true,
-  )
-  await page.keyboard.press('Escape')
-  assert.equal(await page.getByRole('dialog', { name: 'FluidMusic quick controls' }).count(), 0)
-  assert.equal(
-    await page
-      .locator('#titlebar .fluid-titlebar-summary')
-      .evaluate((el) => el === document.activeElement),
-    true,
-  )
-  await page.locator('#titlebar .fluid-titlebar-summary').click()
-  await page.getByRole('dialog', { name: 'FluidMusic quick controls' }).waitFor()
-  await page.screenshot({ path: `${review}/titlebar-popover.png`, fullPage: true })
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'YouTube in Media', exact: true })
-    .click()
-  assert.equal(
-    await page.evaluate(() => window.lastNavigation),
-    '/media',
-    'popover shortcut navigates the host to Media',
-  )
-  assert.equal(
-    await page
-      .locator('.fluid-primary-nav')
-      .getByRole('button', { name: 'Browse', exact: true })
-      .getAttribute('aria-current'),
-    'page',
-  )
+  const grip = await floating.locator('.fluid-player-grip').boundingBox()
+  assert.ok(grip)
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(grip.x - 26, grip.y - 18)
+  await page.mouse.up()
+  const dragged = await floating.boundingBox()
+  assert.ok(dragged.x < initial.x && dragged.y < initial.y, 'dragging persists a new viewport-clamped position')
+
+  const handle = await floating.locator('.fluid-player-resize').boundingBox()
+  assert.ok(handle)
+  const beforeResize = (await floating.boundingBox()).width
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(handle.x + 30, handle.y + handle.height / 2)
+  await page.mouse.up()
+  const afterResize = (await floating.boundingBox()).width
+  assert.ok(afterResize < beforeResize && afterResize >= 160, `${beforeResize} -> ${afterResize}`)
+
+  await floating.locator('.fluid-now-playing').click()
+  assert.equal(await floating.locator('.fluid-now-playing').getAttribute('aria-expanded'), 'true')
+  const popup = page.getByRole('dialog', { name: 'FluidMusic Now Playing' })
+  await popup.waitFor()
+  assert.equal(await popup.locator('.fluid-popup-identity, .fluid-source-chip, .fluid-notice').count(), 0)
+  const popupFinish = await popup.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { background: style.backgroundColor, shadow: style.boxShadow }
+  })
+  assert.ok(!popupFinish.background.includes('/ 0.'), popupFinish.background)
+  assert.equal(popupFinish.shadow, 'none')
+  for (const name of ['Queue', 'Media', 'Settings', 'Dock', 'Pin']) {
+    assert.equal(await popup.getByRole('button', { name, exact: true }).count(), 1, name)
+  }
+
+  await page.evaluate(() => window.fixture.selectYouTube())
+  const download = popup.getByRole('button', { name: 'Download YouTube sample locally' })
+  await download.waitFor({ state: 'visible' })
+  const videoWrap = popup.locator('.fluid-youtube-frame-wrap')
+  assert.equal(await videoWrap.isHidden(), true, 'new YouTube selections never auto-reveal video')
+  await popup.getByRole('button', { name: 'Show video', exact: true }).click()
+  assert.equal(await videoWrap.isVisible(), true)
+  await popup.getByRole('button', { name: 'Hide video', exact: true }).click()
+  assert.equal(await videoWrap.isHidden(), true)
+
   const invariant = await page.evaluate(() => {
     const c = window.fixture.controller
-    return {
-      item: c.current()?.id,
-      index: c.index.get(),
-      status: c.status.get(),
-      youtube: c.youtube.get(),
-    }
+    return { item: c.current()?.id, index: c.index.get(), status: c.status.get(), youtube: c.youtube.get() }
   })
   await page.evaluate(() => window.fixture.changeChatFocus('different-chat'))
   assert.deepEqual(
     await page.evaluate(() => {
       const c = window.fixture.controller
-      return {
-        item: c.current()?.id,
-        index: c.index.get(),
-        status: c.status.get(),
-        youtube: c.youtube.get(),
-      }
+      return { item: c.current()?.id, index: c.index.get(), status: c.status.get(), youtube: c.youtube.get() }
     }),
     invariant,
   )
+
+  await popup.getByRole('button', { name: 'Pin', exact: true }).click()
   await page.locator('#workspace').click({ position: { x: 5, y: 5 } })
-  assert.equal(await page.getByRole('dialog', { name: 'FluidMusic quick controls' }).count(), 0)
+  assert.equal(await popup.count(), 1, 'pinned popup ignores outside clicks')
+  await popup.getByRole('button', { name: 'Pinned', exact: true }).click()
+  await page.keyboard.press('Escape')
+  assert.equal(await popup.count(), 0, 'Escape dismisses an unpinned popup')
+
+  await floating.locator('.fluid-overlay-toggle').click()
+  await popup.getByRole('button', { name: 'Queue', exact: true }).click()
+  assert.equal(await page.evaluate(() => window.lastNavigation), '/media')
   assert.equal(
-    await page
-      .locator('#titlebar .fluid-titlebar-summary')
-      .evaluate((el) => el === document.activeElement),
-    true,
+    await page.locator('.fluid-primary-nav').getByRole('button', { name: 'Queue', exact: true }).getAttribute('aria-current'),
+    'page',
   )
+  await popup.getByRole('button', { name: 'Dock', exact: true }).click()
+  await floating.waitFor({ state: 'detached' })
+  const docked = page.locator('#statusbar .fluid-status-player')
+  await docked.waitFor()
+  for (const name of ['Play', 'Next', 'Mute', 'Undock FluidMusic']) {
+    assert.equal(await docked.getByRole('button', { name, exact: true }).count(), 1, name)
+  }
+  await docked.getByRole('button', { name: 'Undock FluidMusic', exact: true }).click()
+  await floating.waitFor()
+  if ((await popup.count()) === 0) await floating.locator('.fluid-overlay-toggle').click()
+  await popup.waitFor()
+  const popupGeometry = await popup.evaluate((el) => {
+    const bounds = el.getBoundingClientRect()
+    const body = el.querySelector('.fluid-popup-body')?.getBoundingClientRect()
+    const player = el.querySelector('.fluid-mini-player')?.getBoundingClientRect()
+    const details = el.querySelector('.fluid-mini-details')?.getBoundingClientRect()
+    const controls = el.querySelector('.fluid-mini-controls')?.getBoundingClientRect()
+    return {
+      top: bounds.top, bottom: bounds.bottom,
+      body: body && { top: body.top, bottom: body.bottom, height: body.height },
+      player: player && { top: player.top, bottom: player.bottom, height: player.height },
+      details: details && { top: details.top, bottom: details.bottom, height: details.height },
+      controlsTop: controls?.top, controlsBottom: controls?.bottom,
+    }
+  })
+  assert.ok(popupGeometry.controlsTop >= popupGeometry.top && popupGeometry.controlsBottom <= popupGeometry.bottom, JSON.stringify(popupGeometry))
+  await page.screenshot({ path: `${review}/floating-player-popup.png`, fullPage: true })
 
   for (const width of [1440, 980, 720, 390]) {
     await page.setViewportSize({ width, height: 900 })
@@ -212,6 +195,7 @@ try {
 
   const report = await new AxeBuilder({ page })
     .include('.fluid-root')
+    .include('.fluid-floating-player')
     .withTags(['wcag2a', 'wcag2aa'])
     .analyze()
   await writeFile(`${evidence}/accessibility.json`, JSON.stringify(report.violations, null, 2))
@@ -221,7 +205,7 @@ try {
   )
   assert.deepEqual(errors, [])
   console.log(
-    'Verified Night Radio workspace, titlebar popover, owned YouTube handle, session invariants, responsive widths, legacy collections, screenshots, and WCAG checks.',
+    'Verified Night Radio workspace, floating overlay, docked status controls, manual YouTube video, session invariants, responsive widths, legacy collections, screenshots, and WCAG checks.',
   )
 } finally {
   await browser.close()

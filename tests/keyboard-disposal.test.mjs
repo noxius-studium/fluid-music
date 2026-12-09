@@ -170,6 +170,6 @@ test('keyboard, icon, dialog and error anatomy is named, focusable and honest (s
   assert.match(source, /label: `Play \$\{item\.title\}`/)
   assert.match(source, /label: `Add \$\{item\.title\} to queue`/)
   assert.match(source, /'aria-label': `Select \$\{item\.title\}`/)
-  assert.match(source, /@media\(prefers-reduced-motion:reduce\)\{\.fluid-root \*,\.fluid-mini-player \*,\.fluid-titlebar \*/)
+  assert.match(source, /@media\(prefers-reduced-motion:reduce\)\{\.fluid-root \*,\.fluid-mini-player \*,\.fluid-floating-player \*/)
   assert.match(controllerText, /transitionChain = transitionChain\.catch\(\(\) => \{\}\)\.then\(\(\) => disposed \? false : work\(token\)\)\.catch\(error => \{\s*if \(!disposed && token === transition\) \{ status\.set\('error'\); message\.set\(userFacingError\(error\)\) \}/, 'transition failures surface honestly; programming defects are not caught into success')
 })

@@ -20,6 +20,43 @@ function createController(ctx, hostCapabilities = {}) {
   storedPlaylists.playlists.forEach((entry, at) => {
     if (entry.legacy && rawPlaylistEntries[at] && typeof rawPlaylistEntries[at] === 'object') rawLegacyPlaylists.set(entry.id, rawPlaylistEntries[at])
   })
+  const overlayDocked = atom(Boolean(ctx.storage.get('overlayDocked', false)))
+  const overlayPinned = atom(Boolean(ctx.storage.get('overlayPinned', false)))
+  const overlayOpen = atom(Boolean(ctx.storage.get('overlayOpen', false)))
+  const overlayWidth = atom(Math.max(160, Math.min(400, Number(ctx.storage.get('overlayWidth', 400)) || 400)))
+  const storedOverlayPosition = ctx.storage.get('overlayPosition', null)
+  const overlayPosition = atom(storedOverlayPosition && Number.isFinite(Number(storedOverlayPosition.x)) && Number.isFinite(Number(storedOverlayPosition.y))
+    ? { x: Number(storedOverlayPosition.x), y: Number(storedOverlayPosition.y) }
+    : null)
+  const persistOverlay = () => {
+    ctx.storage.set('overlayDocked', overlayDocked.get())
+    ctx.storage.set('overlayPinned', overlayPinned.get())
+    ctx.storage.set('overlayOpen', overlayOpen.get())
+    ctx.storage.set('overlayWidth', Math.max(160, Math.min(400, overlayWidth.get())))
+    ctx.storage.set('overlayPosition', overlayPosition.get())
+  }
+  const setOverlayOpen = value => { overlayOpen.set(Boolean(value)); persistOverlay(); return overlayOpen.get() }
+  const toggleOverlay = () => setOverlayOpen(!overlayOpen.get())
+  const setOverlayDocked = value => {
+    overlayDocked.set(Boolean(value))
+    if (overlayDocked.get()) overlayOpen.set(false)
+    persistOverlay()
+    return overlayDocked.get()
+  }
+  const setOverlayPinned = value => {
+    overlayPinned.set(Boolean(value))
+    if (overlayPinned.get()) overlayOpen.set(true)
+    persistOverlay()
+    return overlayPinned.get()
+  }
+  const setOverlayWidth = value => { overlayWidth.set(Math.max(160, Math.min(400, Number(value) || 400))); persistOverlay(); return overlayWidth.get() }
+  const setOverlayPosition = value => {
+    if (!value || !Number.isFinite(Number(value.x)) || !Number.isFinite(Number(value.y))) return overlayPosition.get()
+    const next = { x: Number(value.x), y: Number(value.y) }
+    overlayPosition.set(next)
+    persistOverlay()
+    return next
+  }
   const queue = atom(storedSelection.items)
   const index = atom(storedSelection.index)
   const favorites = atom(normalizeQueue(ctx.storage.get('favorites', [])))
@@ -59,14 +96,11 @@ function createController(ctx, hostCapabilities = {}) {
   const spotifyDevices = atom([])
   const spotifyFailure = atom(null)
   const spotifyLocalCapability = atom({ state: 'unverified', reasons: [], localAudio: null })
-  const titlebarOpen = atom(false)
   const youtube = atom({ status: 'closed', title: 'YouTube', playing: false, nextAvailable: false, error: '' })
-  // The durable everyday player is controls-only. Details are opt-in and the
-  // user's choice survives reloads without issuing a transport command.
-  const miniDetailsVisible = atom(Boolean(ctx.storage.get('miniDetailsVisible', false)))
+
   // Owner-approved hide-video toggle: the frame stays MOUNTED so the single
   // active engine keeps decoding audio; only its visibility is toggled.
-  const youtubeVideoHidden = atom(Boolean(ctx.storage.get('youtubeVideoHidden', false)))
+  const youtubeVideoHidden = atom(Boolean(ctx.storage.get('youtubeVideoHidden', true)))
   const progress = atom({ positionMs: 0, durationMs: 0 })
   const playlists = atom(storedPlaylists.playlists)
   const localTracks = atom([])
@@ -1467,12 +1501,6 @@ function createController(ctx, hostCapabilities = {}) {
     return next
   }
 
-  function toggleMiniDetails(value) {
-    const next = typeof value === 'boolean' ? value : !miniDetailsVisible.get()
-    miniDetailsVisible.set(next)
-    ctx.storage.set('miniDetailsVisible', next)
-    return next
-  }
 
   async function loadSettings() {
     try {
@@ -2164,9 +2192,10 @@ function createController(ctx, hostCapabilities = {}) {
   }
 
   return {
-    workspaceView, setWorkspaceView, selectedPlaylist, selectPlaylist, undoState, undoPlaylistEdit, toggleMute, titlebarOpen,
+    workspaceView, setWorkspaceView, selectedPlaylist, selectPlaylist, undoState, undoPlaylistEdit, toggleMute,
+    overlayDocked, overlayPinned, overlayOpen, overlayWidth, overlayPosition, toggleOverlay, setOverlayOpen, setOverlayDocked, setOverlayPinned, setOverlayWidth, setOverlayPosition, persistOverlay,
     playlistItems, enqueuePlaylist, saveQueueAsPlaylist, addManyToPlaylist, removePlaylistItems, deduplicatePlaylist, exportPlaylists, importPlaylists,
-    queue, index, favorites, volume, status, message, logs, spotify, spotifyAuth, spotifyDevices, progress, playlists, localTracks, localRoots, history, historyTotal, shuffle, repeat, spotifyAutoplay, youtube, youtubeVideoHidden, miniDetailsVisible, spotifyFailure, spotifyLocalCapability, assessSpotifyLocalPlayback,
+    queue, index, favorites, volume, status, message, logs, spotify, spotifyAuth, spotifyDevices, progress, playlists, localTracks, localRoots, history, historyTotal, shuffle, repeat, spotifyAutoplay, youtube, youtubeVideoHidden, spotifyFailure, spotifyLocalCapability, assessSpotifyLocalPlayback,
     current, add, remove, move, clearQueue, resetSavedRadio, next, previous, playAt, toggle, seekTo, setVolume, setShuffle, setRepeat, setSpotifyAutoplay,
     queueUndo, addNext, removeQueueItems, moveQueueItems, clearUpcoming, undoQueueEdit,
     listeningSessions, saveListeningSession, listeningSessionPreview, restoreListeningSession, deleteListeningSession,
@@ -2174,7 +2203,7 @@ function createController(ctx, hostCapabilities = {}) {
     resumeHere, startOver, addBookmark, editBookmark, deleteBookmark, jumpToBookmark, refreshBookmarks,
     armSleepTimer, cancelSleepTimer, removeHistoryEntry, loadHistoryRetention, setHistoryRetention, loadSettings, setFallbackRoot, setSpotifyClientId, downloadYouTubeAudio,
     sourceHealth, retryState, retryRadio, retrySpotify, copyDiagnostics,
-    toggleFavorite, refreshSpotify, refreshSpotifyAuth, refreshSpotifyDevices, startSpotifyAuth, transferSpotifyDevice, addYouTubeUrl, addYouTubeItem, searchYouTube, resolveYouTubeEmbedUrl, reportYouTubeState, setYouTubeCommandSink, retryYouTube, attemptYouTubeWatchFallback, toggleYouTubeVideo, toggleMiniDetails, youtubeWatchCapability: () => watchCapability,
+    toggleFavorite, refreshSpotify, refreshSpotifyAuth, refreshSpotifyDevices, startSpotifyAuth, transferSpotifyDevice, addYouTubeUrl, addYouTubeItem, searchYouTube, resolveYouTubeEmbedUrl, reportYouTubeState, setYouTubeCommandSink, retryYouTube, attemptYouTubeWatchFallback, toggleYouTubeVideo, youtubeWatchCapability: () => watchCapability,
     sessionTracks, openLocalFiles, refreshLocalLibrary, addLocalRoot, chooseLocalRoot, rescanLocalLibrary, removeLocalRoot,
     searchSpotify, searchSpotifyCatalog, loadSpotifyPlaylists, loadSpotifyPlaylist, playSpotifyPlaylistTrack, saveToPlaylist,
     createPlaylist, updatePlaylist, deletePlaylist, duplicatePlaylist, addToPlaylist, removeFromPlaylist, moveInPlaylist, playPlaylist,

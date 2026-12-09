@@ -45,10 +45,9 @@ def test_release_content_contract(packaging, tmp_path: Path):
     assert "docs/architecture.md" in names and "docs/limitations.md" in names
     assert {
         "docs/images/fluidmusic-workspace.png",
-        "docs/images/fluidmusic-youtube-download.png",
-        "docs/images/fluidmusic-titlebar-player.png",
         "docs/images/fluidmusic-mobile.png",
-    } <= names, "production README screenshots ship with the archive"
+    } <= names, "current production README screenshots ship with the archive"
+    assert "docs/images/fluidmusic-titlebar-player.png" not in names
     assert "docs/handoffs/agent-plan/COMPATIBILITY.md" in names
     assert any(name.startswith("docs/handoffs/agent-plan/receipts/") for name in names), "execution receipts ship as review evidence"
     assert any(name.startswith("docs/release-") for name in names), "release notes ship"
@@ -105,7 +104,7 @@ def test_version_metadata_is_consistent(packaging):
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert manifest["version"] == yaml_version
     assert f'version = "{yaml_version}"' in pyproject
-    assert yaml_version.startswith("0.5."), "the 0.5.x release line owns this contract"
+    assert yaml_version.startswith("0.6."), "the 0.6.x release line owns this contract"
 
 
 def test_stale_instructions_are_reconciled():

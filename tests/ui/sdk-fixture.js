@@ -35,4 +35,5 @@ export const host = {
 }
 export const ROUTES_AREA = 'routes'
 export const SIDEBAR_NAV_AREA = 'sidebar.nav'
-export const TITLEBAR_AREAS = { right: 'titleBar.right' }
+export const STATUSBAR_AREAS = { right: 'statusBar.right' }
+export const STATUSBAR_OVERLAY_CONTRACT = 1

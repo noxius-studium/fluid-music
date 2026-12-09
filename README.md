@@ -1,4 +1,11 @@
-# FluidMusic
+# FluidMusic 0.6.0
+
+The desktop player uses a persistent floating overlay with an optional docked status-bar control. The status-bar contribution owns visibility for both surfaces. Popup navigation opens Queue, Media, or Settings in `/media`; playback and player placement are app-level and independent of chat focus.
+
+The floating player is 60px high, draggable, width-bounded to 160–400px, and uses a fixed 400px Now Playing popup. Docking exposes title, play/pause, next, volume, and explicit Undock. The existing single YouTube engine/bridge, manual video reveal, download action, recursive local library, and shared transport coordinator are retained.
+
+Host requirement: the existing public `STATUSBAR_AREAS.right` contribution. The floating and docked surfaces remain entirely plugin-owned. See [architecture](docs/architecture.md), [limitations](docs/limitations.md), and [release notes](docs/release-0.6.0.md).
+
 
 [![CI](https://github.com/noxius-studium/fluid-music/actions/workflows/ci.yml/badge.svg)](https://github.com/noxius-studium/fluid-music/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/noxius-studium/fluid-music)](https://github.com/noxius-studium/fluid-music/releases)
@@ -12,12 +19,6 @@
 
 FluidMusic keeps one application-level queue and one shared set of controls without pretending every provider uses the same playback engine. Spotify plays on a Connect device. Radio, local files, and indexed downloads play inside Hermes. YouTube stays in the FluidMusic player.
 
-## Screenshots
-
-| YouTube download and compact player                                                        | Titlebar quick controls                                                           |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| ![YouTube Download button beside Show player](docs/images/fluidmusic-youtube-download.png) | ![FluidMusic titlebar player popover](docs/images/fluidmusic-titlebar-player.png) |
-
 <p align="center">
   <img src="docs/images/fluidmusic-mobile.png" alt="FluidMusic responsive mobile-width layout" width="390">
 </p>
@@ -27,9 +28,9 @@ The screenshots use labelled sample data. Provider artwork and catalog content l
 ## What it provides
 
 - A Night Radio Media workspace with a circular artwork/record focal object and compact Browse, Library, Queue, and Settings navigation.
-- One persistent application controller, a titlebar quick-control popover, and an optional dockable mini-player. Route and chat-focus changes do not own or reset playback.
+- One persistent application controller behind the draggable floating player, Now Playing popup, docked status controls, and full workspace. Route and chat-focus changes do not own or reset playback.
 - YouTube search and watch-URL entry with real titles, played inside the FluidMusic player through a capability-protected loopback embed host; an optional first-party watch fallback is offered only when the host actually provides the owned-view capability.
-- Audio-only YouTube downloads on result rows and in the compact player. Downloads go into the selected approved local root, are indexed, and join Up Next without interrupting playback.
+- Audio-only YouTube downloads on result rows and in the Now Playing popup. Downloads go into the selected approved local root, are indexed, and join Up Next without interrupting playback.
 - One restart-restorable application queue across Spotify, radio, indexed local tracks, and safe YouTube entries. Session-opened files are intentionally omitted at restart.
 - Local-only FluidMusic collections with edit/reorder/export workflows. Existing v3 mixed playlists remain visible as read-only Legacy mixes with play, enqueue, and export.
 - Spotify search for songs, albums, artists, and playlists, plus the user's Spotify playlists and track details.
@@ -46,7 +47,7 @@ The screenshots use labelled sample data. Provider artwork and catalog content l
 | Spotify        | On the selected Spotify Connect device                                    | FluidMusic sends remote-control commands; it does not decode Spotify audio.                                                                                            |
 | Internet radio | Inside Hermes through browser audio                                       | Stream availability, codecs, CORS, advertising, and station content remain controlled by the station.                                                                  |
 | Local music    | Inside Hermes through the seekable `hermes-media` protocol                | Only explicitly approved folders are scanned. Audio bytes remain on disk.                                                                                              |
-| YouTube        | Inside the FluidMusic player pane via the capability-protected embed host | Embedding restrictions remain the provider's. Explicit audio downloads are personal-use tools and never bypass DRM, ads, authentication, paid access, or entitlements. |
+| YouTube        | Inside the FluidMusic overlay popup via the capability-protected embed host | Embedding restrictions remain the provider's. Explicit audio downloads are personal-use tools and never bypass DRM, ads, authentication, paid access, or entitlements. |
 
 FluidMusic does not remove ads, bypass DRM, unlock Premium features, or override provider content restrictions.
 
@@ -149,7 +150,7 @@ The persisted local entry contains only the stable local-track ID and display me
 
 The **Browse** workspace combines Spotify search, radio discovery, and YouTube search or watch-URL entry. YouTube results play inside the FluidMusic player through a 127.0.0.1-only capability host with strict Host/origin checks and the official command relay.
 
-For YouTube items only, **Download** appears on result rows and in the compact player beside **Show player**. FluidMusic asks `yt-dlp` for audio only, prefers a native M4A stream, saves it in the selected approved local root, rescans the folder, and adds the indexed track to Local Music and Up Next. A download never stops or retargets the active player.
+For YouTube items only, **Download audio** appears on result rows and in the Now Playing popup. **Show video** is a separate explicit action: selecting a YouTube item never reveals the video automatically. FluidMusic asks `yt-dlp` for audio only, prefers a native M4A stream, saves it in the selected approved local root, rescans the folder, and adds the indexed track to Local Music and Up Next. A download never stops or retargets the active player.
 
 ### Personal-use and use-at-your-own-risk notice
 
@@ -193,8 +194,8 @@ The desktop implementation is maintained as nine focused source fragments:
 - `desktop/src/40-ui.js` — shared rows, local-only save dialogs, volume, seek, and transport primitives
 - `desktop/src/41-library.js` — overview, Spotify catalog/library, radio, and local folders
 - `desktop/src/42-playlists.js` — playlist editor, bulk picker, import/export, and queue page
-- `desktop/src/43-visualizer.js` — optional dockable mini-player pane (the filename is retained for build ordering; there is no visualizer or footer player)
-- `desktop/src/44-workspace.js` — compact navigation, settings/diagnostics, titlebar control, and registration
+- `desktop/src/43-visualizer.js` — shared Now Playing and YouTube surface (the filename is retained for build ordering; there is no visualizer or footer player)
+- `desktop/src/44-workspace.js` — compact navigation, settings/diagnostics, floating/docked player surfaces, and registration
 
 Hermes loads disk contributions through a blob URL, so relative browser imports are not reliable. `desktop/plugin.js` is the generated runtime entrypoint. Edit the fragments, then rebuild it:
 

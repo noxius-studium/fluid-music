@@ -27,7 +27,8 @@ const completeSdk = {
   Button: () => null,
   host: { navigate: () => {} },
   ROUTES_AREA: 'routes',
-  TITLEBAR_AREAS: { right: 'titleBar.right' },
+  STATUSBAR_AREAS: { right: 'statusBar.right' },
+
 }
 
 test('a complete SDK namespace is compatible with no missing exports', () => {
@@ -55,7 +56,7 @@ test('a missing core export is reported instead of aborting module evaluation', 
 test('every missing core export is listed for the honest fallback surface', () => {
   const result = resolveSdk({ Button: () => null })
   assert.equal(result.compatible, false)
-  assert.deepEqual(result.missing, ['atom', 'useValue', 'host', 'ROUTES_AREA', 'TITLEBAR_AREAS'])
+  assert.deepEqual(result.missing, ['atom', 'useValue', 'host', 'ROUTES_AREA', 'STATUSBAR_AREAS.right'])
 })
 
 test('a null or non-object namespace degrades to an incompatible result, never a throw', () => {
@@ -69,10 +70,10 @@ test('a null or non-object namespace degrades to an incompatible result, never a
 // ---- FM-23: declared contract, N+1 and absent-optional capability fixtures ----
 
 test('HOST_CONTRACT declares the real required/optional doors and policy', () => {
-  assert.equal(HOST_CONTRACT.contractVersion, 1)
+  assert.equal(HOST_CONTRACT.contractVersion, 2)
   assert.equal(HOST_CONTRACT.sdk, '@hermes/plugin-sdk')
-  assert.deepEqual(HOST_CONTRACT.required, ['atom', 'useValue', 'host', 'ROUTES_AREA', 'TITLEBAR_AREAS'])
-  for (const door of ['Button', 'host.navigate', 'TITLEBAR_AREAS.right', 'OwnedMediaView', 'host.mediaSession', 'window.hermesDesktop.getEmbedHostOrigin', 'window.Spotify.Player']) {
+  assert.deepEqual(HOST_CONTRACT.required, ['atom', 'useValue', 'host', 'ROUTES_AREA', 'STATUSBAR_AREAS.right'])
+  for (const door of ['Button', 'host.navigate', 'OwnedMediaView', 'host.mediaSession', 'window.hermesDesktop.getEmbedHostOrigin', 'window.Spotify.Player']) {
     assert.ok(HOST_CONTRACT.optional[door], `optional door ${door} declares a fallback`)
   }
   assert.match(HOST_CONTRACT.policy, /not guaranteed/, 'no arbitrary-future-breaking-release promise')
@@ -80,36 +81,32 @@ test('HOST_CONTRACT declares the real required/optional doors and policy', () =>
 })
 
 test('N+1: extra unknown exports are ignored and compatibility is preserved', () => {
-  const nextSdk = { ...completeSdk, futureExport: () => {}, host: { ...completeSdk.host, extraDoor: true }, TITLEBAR_AREAS: { ...completeSdk.TITLEBAR_AREAS, left: 'titleBar.left' } }
+  const nextSdk = { ...completeSdk, futureExport: () => {}, host: { ...completeSdk.host, extraDoor: true }, STATUSBAR_AREAS: { ...completeSdk.STATUSBAR_AREAS, left: 'statusBar.left' } }
   const result = resolveSdk(nextSdk)
   assert.equal(result.compatible, true)
   assert.deepEqual(result.missing, [])
   assert.equal(result.optional.button, true)
   assert.equal(result.optional.navigate, true)
-  assert.equal(result.optional.titlebarRight, true)
 })
 
 test('absent optional doors preserve compatibility and project precise capabilities', () => {
   const { Button: _button, ...noButton } = completeSdk
   const noNavigate = { ...completeSdk, host: {} }
-  const noTitlebarRight = { ...completeSdk, TITLEBAR_AREAS: {} }
-  const bare = resolveSdk({ atom: completeSdk.atom, useValue: completeSdk.useValue, host: {}, ROUTES_AREA: 'routes', TITLEBAR_AREAS: {} })
-  for (const result of [resolveSdk(noButton), resolveSdk(noNavigate), resolveSdk(noTitlebarRight), bare]) {
+  for (const result of [resolveSdk(noButton), resolveSdk(noNavigate)]) {
     assert.equal(result.compatible, true, 'core surfaces survive optional-door absence')
     assert.deepEqual(result.missing, [])
   }
   assert.equal(resolveSdk(noButton).optional.button, false)
   assert.equal(resolveSdk(noNavigate).optional.navigate, false)
-  assert.equal(resolveSdk(noTitlebarRight).optional.titlebarRight, false)
-  assert.deepEqual(bare.optional, { button: false, navigate: false, titlebarRight: false })
+  assert.deepEqual(resolveSdk({ ...completeSdk, Button: undefined, host: {} }).optional, { button: false, navigate: false })
 })
 
-test('the titlebar summary never references the optional Button without a fallback', () => {
-  assert.ok(source.includes("h(Button || 'button', { ref: triggerRef"), 'guarded summary button')
-  assert.ok(!/h\(Button,\s*\{[^}]*ref: triggerRef/.test(source), 'the raw optional-Button trap is gone')
-  assert.ok(source.includes('if (TITLEBAR_RIGHT != null)'), 'titlebar registration is capability-guarded')
+test('the existing status-bar contribution is required and navigation remains optional', () => {
+  assert.equal(resolveSdk({ ...completeSdk, STATUSBAR_AREAS: {} }).compatible, false)
+  assert.deepEqual(resolveSdk({ ...completeSdk, STATUSBAR_AREAS: {} }).missing, ['STATUSBAR_AREAS.right'])
+  assert.ok(source.includes("render: () => h(StatusBarPlayerSurface, { controller })"), 'the existing status contribution owns both player surfaces')
+  assert.ok(source.includes("data: { toggleLabel: 'FluidMusic player' }"), 'native visibility metadata remains on the one status item')
   assert.ok(source.includes('HOST_NAVIGATE?.(ROUTE)'), 'navigation is feature-detected')
-  assert.ok(source.includes('disabled: !HOST_NAVIGATE'), 'navigate-only shortcut degrades honestly')
 })
 
 test('the incompatible-host fallback is precise, data-safe and precedes any controller', () => {

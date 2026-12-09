@@ -138,6 +138,14 @@ function SpotifyConnection({ controller }) {
     error && h('p', { className: 'fluid-error', role: 'alert' }, error),
   )
 }
+function SpotifySettingsPrompt({ controller, detail }) {
+  return h('section', { className: 'fluid-provider-prompt', 'aria-label': 'Spotify setup required' },
+    h('div', { className: 'fluid-provider-prompt-icon' }, h(Icon, { kind: 'settings' })),
+    h('div', { className: 'fluid-provider-prompt-copy' },
+      h('strong', {}, 'Spotify isn’t configured'),
+      h('span', {}, detail || 'Open Settings → Providers to connect your account.')),
+    h(WorkspaceButton, { onClick: () => controller.setWorkspaceView('settings') }, 'Open Settings'))
+}
 function SearchPage({ controller }) {
   const auth = useValue(controller.spotifyAuth)
   const [query, setQuery] = useState(''),
@@ -201,7 +209,7 @@ function SearchPage({ controller }) {
       ),
     ),
     error && h('p', { className: 'fluid-error', role: 'alert' }, error),
-    !auth.authenticated && h(SpotifyConnection, { controller }),
+    !auth.authenticated && h(SpotifySettingsPrompt, { controller, detail: 'Connect your account in Settings to search Spotify.' }),
     results
       ? h(
           'div',
@@ -328,19 +336,21 @@ function SpotifyLibraryPage({ controller }) {
   }
   return h(
     'div',
-    {},
-    h(PageHead, {
-      kicker: selected ? 'Spotify playlist' : 'Your Spotify',
-      title: selected?.name || 'Your library.',
-      subtitle:
-        selected?.description ||
-        'Your Spotify playlists stay on Spotify. Play them directly or add a playlist context to your temporary Up Next queue.',
-      actions:
-        auth.authenticated &&
-        h(WorkspaceButton, { onClick: () => void load() }, selected ? 'All playlists' : 'Refresh'),
-    }),
+    { className: 'fluid-spotify-library' },
+    selected
+      ? h(PageHead, {
+          kicker: 'Spotify playlist',
+          title: selected.name,
+          subtitle: selected.description || 'Playlist details and tracks from Spotify.',
+          actions: h(WorkspaceButton, { onClick: () => void load() }, 'All playlists'),
+        })
+      : h('div', { className: 'fluid-library-section-head' },
+          h('div', {},
+            h('h2', {}, 'Spotify playlists'),
+            h('p', {}, 'Browse playlists from your Spotify account. Playback stays with Spotify; Up Next keeps the temporary listening order.')),
+          auth.authenticated && h(WorkspaceButton, { onClick: () => void load() }, 'Refresh')),
     !auth.authenticated
-      ? h(SpotifyConnection, { controller })
+      ? h(SpotifySettingsPrompt, { controller, detail: 'Open Settings → Providers to connect your account and load saved playlists.' })
       : h(
           'div',
           {},

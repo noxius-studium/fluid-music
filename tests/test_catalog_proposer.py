@@ -28,12 +28,11 @@ def test_production_readme_has_pinned_installation_images_and_download_notice() 
 
     for image in (
         "fluidmusic-workspace.png",
-        "fluidmusic-youtube-download.png",
-        "fluidmusic-titlebar-player.png",
         "fluidmusic-mobile.png",
     ):
         assert (ROOT / "docs" / "images" / image).is_file()
         assert f"docs/images/{image}" in readme
+    assert "fluidmusic-titlebar-player.png" not in readme
     assert "## Production installation" in readme
     assert "--ref <full-40-character-commit-sha>" in readme
     assert "personal use only" in readme

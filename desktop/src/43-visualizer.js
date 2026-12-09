@@ -40,7 +40,6 @@ function EmbeddedYouTubeFrame({ controller, item, title, frameRef }) {
 }
 
 function MiniControlBar({ controller, playing, onToggle, disabled = false }) {
-  const detailsVisible = useValue(controller.miniDetailsVisible)
   const queue = useValue(controller.queue)
   const at = useValue(controller.index)
   const item = queue[at]
@@ -54,28 +53,19 @@ function MiniControlBar({ controller, playing, onToggle, disabled = false }) {
       setDownloading(false)
     }
   }
-  // One shared control vocabulary for every provider: the same Transport
-  // actions and the same VolumeControl as the main bottom anchor.
   return h('footer', { className: 'fluid-mini-controls', 'aria-label': 'Playback controls' },
     h('div', { className: 'fluid-player-controls' },
-      h(Action, { compact: true, kind: 'previous', label: 'Previous', onClick: () => void controller.previous() }),
+      h(Action, { compact: true, kind: 'previous', label: 'Previous', disabled: !controller.capabilities().previous, onClick: () => void controller.previous() }),
       h(WorkspaceButton, { primary: true, onClick: onToggle, disabled, 'aria-label': playing ? 'Pause' : 'Play' }, h(Icon, { kind: playing ? 'pause' : 'play' })),
-      h(Action, { compact: true, kind: 'next', label: 'Next', onClick: () => void controller.next() }),
+      h(Action, { compact: true, kind: 'next', label: 'Next', disabled: !controller.capabilities().next, onClick: () => void controller.next() }),
     ),
     h(VolumeControl, { controller, compact: true }),
-    h('div', { className: 'fluid-mini-links' },
-      h(WorkspaceButton, { onClick: () => { controller.setWorkspaceView('queue'); host.navigate(ROUTE) } }, 'Queue'),
+    item?.source === 'youtube' && h('div', { className: 'fluid-mini-links' },
       h(WorkspaceButton, {
-        onClick: () => controller.toggleMiniDetails(),
-        'aria-pressed': detailsVisible,
-        'aria-label': detailsVisible ? 'Hide player details' : 'Show player details',
-      }, detailsVisible ? 'Hide player' : 'Show player'),
-      item?.source === 'youtube' && h(WorkspaceButton, {
         disabled: downloading,
         onClick: () => void download(),
         'aria-label': downloading ? `Downloading ${item.title}` : `Download ${item.title} locally`,
-      }, downloading ? 'Saving…' : 'Download'),
-      h(WorkspaceButton, { onClick: () => host.navigate(ROUTE) }, 'Media'),
+      }, downloading ? 'Saving…' : 'Download audio'),
     ),
   )
 }
@@ -164,8 +154,11 @@ function MiniPlayer({ controller }) {
   const status = useValue(controller.status)
   const progress = useValue(controller.progress)
   const youtubeState = useValue(controller.youtube)
-  const detailsVisible = useValue(controller.miniDetailsVisible)
+  const videoHidden = useValue(controller.youtubeVideoHidden)
   const item = queue[at]
+  useEffect(() => {
+    if (item?.source === 'youtube') controller.toggleYouTubeVideo(true)
+  }, [controller, item?.id, item?.source])
   const capabilities = mediaCapabilities(item)
   const display = item?.source === 'spotify' && spotify.title
     ? { ...item, title: spotify.title, subtitle: spotify.subtitle, artwork: spotify.artwork }
@@ -177,10 +170,19 @@ function MiniPlayer({ controller }) {
     const watching = youtubeState.engine === 'watch'
     return h(
       'section',
-      { className: 'fluid-mini-player fluid-youtube-player', 'aria-label': 'FluidMusic YouTube player' },
-      // Details leave view by default, but remain mounted so YouTube playback
-      // and the command bridge continue without a second engine.
-      h('div', { className: 'fluid-mini-details', hidden: !detailsVisible },
+      { className: `fluid-mini-player fluid-youtube-player${videoHidden ? ' fluid-video-collapsed' : ''}`, 'aria-label': 'FluidMusic YouTube player' },
+      h('div', { className: `fluid-mini-details${videoHidden ? ' fluid-video-hidden' : ''}` },
+        h('div', { className: 'fluid-mini-summary' },
+          h(Artwork, { item: display, className: 'fluid-mini-art' }),
+          h('div', { className: 'fluid-row-copy' },
+            h('h2', { className: 'fluid-mini-title' }, display?.title || 'YouTube video'),
+            h('p', { className: 'fluid-mini-subtitle' }, display?.subtitle || 'YouTube'),
+          ),
+          h('button', {
+            type: 'button', className: 'fluid-video-toggle',
+            'aria-pressed': videoHidden, onClick: () => controller.toggleYouTubeVideo(),
+          }, videoHidden ? 'Show video' : 'Hide video'),
+        ),
         h('div', { className: 'fluid-youtube-stage' },
           h('div', { className: 'fluid-youtube-frame-wrap' },
             watching
@@ -188,7 +190,6 @@ function MiniPlayer({ controller }) {
               : h(EmbeddedYouTubeFrame, { key: `${item.id}-${youtubeState.reloadToken || 0}`, controller, item, title: display?.title || 'YouTube video', frameRef: youtubeFrameRef }),
           ),
         ),
-        h('p', { className: 'fluid-mini-expand-note', role: 'status' }, 'This pane is too short for the full video. Expand the FluidMusic player to about 360px or more; playback controls stay available below.'),
         youtubeState.status === 'switching' && h('p', { className: 'fluid-muted', role: 'status' }, 'Switching player…'),
         youtubeState.status === 'error' && youtubeState.error && h('p', { className: 'fluid-error', role: 'alert' }, youtubeState.error),
         youtubeState.status === 'error' && h('div', { className: 'fluid-actions' },
@@ -204,21 +205,19 @@ function MiniPlayer({ controller }) {
   }
   return h(
     'section',
-    { className: 'fluid-mini-player', 'aria-label': 'Dockable FluidMusic player' },
-    h('div', { className: 'fluid-mini-body', hidden: !detailsVisible },
-      h('div', { className: 'fluid-mini-summary' },
-        h(Artwork, { item: display, className: 'fluid-mini-art' }),
+    { className: 'fluid-mini-player', 'aria-label': 'FluidMusic Now Playing' },
+    h('div', { className: 'fluid-mini-body' },
+      h('div', { className: `fluid-mini-summary${item ? '' : ' fluid-mini-empty'}` },
+        item && h(Artwork, { item: display, className: 'fluid-mini-art' }),
         h('div', { className: 'fluid-row-copy' },
-          h('span', { className: 'fluid-source-chip', 'data-source': item?.source || 'idle' }, item ? sourceLabel(item) : 'FluidMusic'),
-          h('h2', { className: 'fluid-mini-title' }, display?.title || 'Ready when you are'),
-          h('p', { className: 'fluid-mini-subtitle' }, display?.subtitle || 'Choose music in the Media workspace.'),
+          h('h2', { className: 'fluid-mini-title' }, display?.title || 'Nothing playing'),
+          display?.subtitle && h('p', { className: 'fluid-mini-subtitle' }, display.subtitle),
         ),
       ),
-      capabilities.seek && progress.durationMs > 0
+      item && capabilities.seek && progress.durationMs > 0
         ? h(SeekBar, { controller })
-        : h('p', { className: 'fluid-player-hint' }, item?.source === 'radio' ? 'LIVE' : status),
-      h(Notice, { controller }),
+        : item?.source === 'radio' && h('p', { className: 'fluid-player-hint' }, 'LIVE'),
     ),
-    h(MiniControlBar, { controller, playing: ['playing', 'loading'].includes(status), onToggle: () => void controller.toggle() }),
+    item && h(MiniControlBar, { controller, playing: ['playing', 'loading'].includes(status), onToggle: () => void controller.toggle() }),
   )
 }

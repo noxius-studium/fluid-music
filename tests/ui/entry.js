@@ -113,15 +113,12 @@ const ctx = {
 }
 plugin.register(ctx)
 const route = contributions.find((entry) => entry.area === 'routes')
-const titlebar = contributions.find((entry) => entry.area === 'titleBar.right')
-const pane = contributions.find((entry) => entry.area === 'panes')
+const statusbar = contributions.find((entry) => entry.area === 'statusBar.right')
 const controller = route.render().props.controller
 const workspace = createRoot(document.getElementById('workspace'))
-const titlebarRoot = createRoot(document.getElementById('titlebar'))
-const paneRoot = createRoot(document.getElementById('pane'))
+const statusbarRoot = createRoot(document.getElementById('statusbar'))
 workspace.render(route.render())
-titlebarRoot.render(titlebar.render())
-paneRoot.render(pane.render())
+statusbarRoot.render(statusbar.render())
 window.fixture = {
   faults,
   controller,
@@ -135,8 +132,7 @@ window.fixture = {
   returnMedia: () => workspace.render(route.render()),
   dispose: () => {
     workspace.unmount()
-    titlebarRoot.unmount()
-    paneRoot.unmount()
+    statusbarRoot.unmount()
     disposers.forEach((fn) => fn())
   },
   seed: () => {

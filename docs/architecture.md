@@ -1,5 +1,10 @@
 # FluidMusic architecture
 
+## 0.6.0 player surfaces
+
+A single controller persists overlay docking, pinning, popup visibility, bounded width, and position in plugin storage. One existing `statusBar.right` render contribution owns both the docked controls and the fixed undocked player; no Hermes executable or app bundle modification is required. Popup shortcuts navigate existing `/media` workspace views. Surface changes and chat focus do not issue playback commands. Host compatibility requires the public `STATUSBAR_AREAS.right` door (contract v2).
+
+
 ## Design goal
 
 FluidMusic presents one music workflow while keeping four playback engines honest:
@@ -120,13 +125,13 @@ Queued Spotify playlists remain provider contexts. Their expanded track rows car
 
 FluidMusic does not copy Spotify playlists into new local collections.
 
-## Titlebar and YouTube player
+## Floating, docked, and YouTube player
 
-The controller is created at plugin registration and is shared by the Media route, titlebar contribution (when the host exposes `TITLEBAR_AREAS.right`), and optional mini-player pane. The titlebar contribution replaces the old statusbar and workspace footer player.
+The controller is created at plugin registration and is shared by the Media route, persistent floating overlay, Now Playing popup, and docked status controls. One `statusBar.right` contribution renders a plugin-owned status surface containing both docked and fixed floating modes. Hermes visibility preferences hide or show that single contribution. The retired titlebar contribution and dockable mini-pane are not registered.
 
 YouTube search (`/youtube/search`) and watch-URL resolution (`/youtube/resolve`) return real titles and safe metadata. Playback runs inside the FluidMusic player through the backend's 127.0.0.1-only capability-token embed host (`/youtube/embed-host`) with Host/path checks, exact video-ID validation, origin/Referer preservation, and an official postMessage command/state relay. Stale or foreign player messages are ignored; commands and completions are generation-bound so a late report from a previous item can never settle or advance the current one.
 
-For content that refuses embedding but works on the authorized normal watch page, a first-party watch fallback is offered only when `youTubeWatchCapability` verifies the public SDK's owned-view door (`OwnedMediaView` + `host.mediaSession`); otherwise the exact missing contract is reported with Retry/Skip. The fallback keeps exactly one active engine and one queue/current-item/history event, retaining position/volume where supported. There is no second YouTube pane, no focused-chat Browser borrowing, and no private host patch. Ended state advances FluidMusic Up Next through a transition-bound exactly-once guard; Previous/Next traverse the FluidMusic queue, never provider navigation.
+For content that refuses embedding but works on the authorized normal watch page, a first-party watch fallback is offered only when `youTubeWatchCapability` verifies the public SDK's owned-view door (`OwnedMediaView` + `host.mediaSession`); otherwise the exact missing contract is reported with Retry/Skip. The fallback keeps exactly one active engine and one queue/current-item/history event, retaining position/volume where supported. Video is hidden for every newly selected YouTube item until the user explicitly chooses **Show video**; hiding its wrapper never unmounts the engine or command bridge. There is no second YouTube pane, no focused-chat Browser borrowing, and no private host patch. Ended state advances FluidMusic Up Next through a transition-bound exactly-once guard; Previous/Next traverse the FluidMusic queue, never provider navigation.
 
 ## Listening sessions, resume, recovery and data safety (0.5.0)
 

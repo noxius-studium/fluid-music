@@ -1,6 +1,6 @@
 # FluidMusic host compatibility contract (FM-23)
 
-Written: 2026-11-19 (UTC) · Contract version: 1 · Branch: docs/cloud-kanban-handoff
+Written: 2026-11-19 (UTC) · Updated for 0.6.0 · Contract version: 2
 This document declares the REAL host doors FluidMusic uses. It is a contract
 for the current and next SDK shape, not a guarantee about arbitrary future
 breaking releases.
@@ -11,8 +11,8 @@ breaking releases.
 and capability-checks BEFORE referencing any export (`SDK_BOUNDARY` region).
 A missing named ESM binding therefore cannot abort the plugin at link time.
 
-Required exports (host contract v1): `atom`, `useValue`, `host`, `ROUTES_AREA`,
-`TITLEBAR_AREAS`. If any is missing, registration renders an honest recovery
+Required exports (host contract v2): `atom`, `useValue`, `host`, `ROUTES_AREA`,
+and `STATUSBAR_AREAS.right`. If any is missing, registration renders an honest recovery
 surface listing the missing exports and the required contract. In that path
 NO controller is created, NO media command, polling or storage write happens,
 and saved data is never deleted or rewritten.
@@ -21,9 +21,8 @@ Optional exports and their declared fallbacks:
 
 | Door | Absent behavior |
 |---|---|
-| `Button` | WorkspaceButton and the titlebar summary render a plain `button` with the same actions/labels |
-| `host.navigate` | In-pane view switching still works; the navigate-only shortcut is disabled with an explanatory title |
-| `TITLEBAR_AREAS.right` | Titlebar registration is skipped; route and mini-player remain |
+| `Button` | WorkspaceButton renders a plain `button` with the same actions and labels |
+| `host.navigate` | Player navigation shortcuts become inert; in-pane view switching still works |
 | `OwnedMediaView` + `host.mediaSession` | First-party YouTube watch fallback reports the exact missing capability; embed engine and all other sources remain |
 | `window.hermesDesktop.getEmbedHostOrigin` | Feature-detected; falls back to the direct embed URL |
 | `window.Spotify.Player` | Feature-detected; in-plugin Spotify audio assessed as unsupported, Connect control remains |
@@ -52,7 +51,7 @@ not an optional host export.
 
 - `tests/sdk-boundary.test.mjs` exercises the CURRENT complete namespace, a
   NEXT shape with extra unknown exports (ignored, still compatible), and
-  ABSENT optional doors (Button/navigate/titlebarRight) plus missing core
+  ABSENT optional doors (Button/navigate) plus missing core
   exports (precise incompatibility). `youTubeWatchCapability` fixtures cover
   present/absent/partial owned-view capability.
 - Optional-capability-absent startup, disable/reload/disposal, stale async
@@ -67,9 +66,9 @@ not an optional host export.
 ## 4. Audit result (FM-23)
 
 - No deep/private Hermes imports, no sibling-plugin imports, no named-ESM
-  startup traps (namespace + capability check; raw optional `Button` usage in
-  the titlebar summary replaced with a guarded fallback).
-- `TITLEBAR_AREAS.right` and `host.navigate` are now feature-detected before
-  use; registration degrades per the table above.
+  startup traps (namespace + capability check; optional `Button` has a guarded fallback).
+- `STATUSBAR_AREAS.right` is required. The plugin renders its docked and fixed
+  floating modes inside that existing public contribution; `host.navigate`
+  remains feature-detected before use and no Hermes app bundle patch is needed.
 - `manifest.json` is intentionally NOT extended with speculative host fields;
   the contract is declared in code (`HOST_CONTRACT`) and this document.

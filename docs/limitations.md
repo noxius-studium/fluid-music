@@ -1,5 +1,9 @@
 # FluidMusic limitations and provider boundaries
 
+## 0.6.0 status-bar overlay requirements
+
+The player uses the host’s existing `STATUSBAR_AREAS.right` contribution. Its fixed floating surface and docked controls are rendered by the plugin from that single contribution; no Hermes executable or app bundle modification is required. Popup visibility, docking, and placement are app-level and independent of chat focus.
+
 FluidMusic unifies discovery and temporary queue order. It does not unify provider rights, subscriptions, media pipelines, persistent collection ownership, or transport semantics.
 
 ## Spotify Connect boundary
@@ -59,7 +63,7 @@ Queued Spotify playlists can be expanded to select an individual song at its ori
 
 ## YouTube playback boundaries
 
-YouTube plays through the backend's 127.0.0.1-only, capability-token embed host with strict Host/origin checks and the official iframe command/state relay. Embedding availability remains the provider's decision: embed-denied, private, deleted, geo/age/rights-restricted videos are not promised playable, and FluidMusic does not bypass DRM, ads, or entitlements. When a video refuses embedding but works on the authorized normal watch page, the first-party watch fallback is offered only if the host exposes the verified owned-view capability (`OwnedMediaView` + `host.mediaSession`); otherwise the exact missing contract is reported with Retry/Skip. The embed viewport respects the provider's documented minimum — the mini-player never squeezes the video below it. Exactly one engine is active; stale/foreign player reports are ignored and completions advance Up Next exactly once. If the backend runs on a remote cloud host, its loopback URL is not directly reachable from the owner's Desktop; cross-host browser/media acceptance is explicitly gated. Headless fixtures verify routing, validation and error handling, not live embedding or host rendering.
+YouTube plays through the backend's 127.0.0.1-only, capability-token embed host with strict Host/origin checks and the official iframe command/state relay. Embedding availability remains the provider's decision: embed-denied, private, deleted, geo/age/rights-restricted videos are not promised playable, and FluidMusic does not bypass DRM, ads, or entitlements. When a video refuses embedding but works on the authorized normal watch page, the first-party watch fallback is offered only if the host exposes the verified owned-view capability (`OwnedMediaView` + `host.mediaSession`); otherwise the exact missing contract is reported with Retry/Skip. Video remains hidden until the user explicitly reveals it, and the revealed popup viewport respects the provider's documented minimum. Exactly one engine is active; stale/foreign player reports are ignored and completions advance Up Next exactly once. If the backend runs on a remote cloud host, its loopback URL is not directly reachable from the owner's Desktop; cross-host browser/media acceptance is explicitly gated. Headless fixtures verify routing, validation and error handling, not live embedding or host rendering.
 
 ## Listening sessions, resume and recovery boundaries (0.5.0)
 
@@ -73,7 +77,7 @@ YouTube plays through the backend's 127.0.0.1-only, capability-token embed host 
 
 - Library → Local → **Music folders** owns both recursive local scanning and the YouTube fallback destination. Selecting a folder indexes it and every subfolder; the newest selected root becomes the fallback destination, and another approved root can be selected later. Browser/remote views can enter an absolute backend path when the native picker is unavailable.
 - When a YouTube item reports an eligible embed/watch failure, **Download audio** downloads AUDIO ONLY with yt-dlp, prefers a native m4a stream (no FFmpeg merge), and writes only to the selected approved root. That root is rescanned and the resulting track is added Up Next, never autoplayed. No video is downloaded, no signed URLs or credentials are logged, and retries/timeout are bounded.
-- If no approved root exists, the fallback says so and does nothing. A failed or rights-private/deleted item is never labelled "available". The mini player is controls-only by default; revealing or hiding details never unmounts the active engine or interrupts playback.
+- If no approved root exists, the fallback says so and does nothing. A failed or rights-private/deleted item is never labelled "available". The Now Playing popup keeps video hidden by default; revealing or hiding it never unmounts the active engine or interrupts playback.
 - ToS (owner decision, 2026-11-21): accepted for personal use — "I don't care if it breaks the YouTube TOS... I am just providing the software... what people do is not my problem." FluidMusic supplies the path only; no DRM, paid-access, ad or entitlement bypass. Respect your local law and the provider's terms.
 
 ## Non-goals

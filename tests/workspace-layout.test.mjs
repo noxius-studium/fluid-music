@@ -21,11 +21,12 @@ test('navigation is exactly four compact destinations with no permanent sidebar 
   assert.doesNotMatch(source, /const NAV_(?:PRIMARY|LIBRARY) = .*?[⌂⌕◉◌▶♪◇≡⚙]/)
   assert.doesNotMatch(source, /SIDEBAR_NAV_AREA/)
   assert.match(source, /id: 'media-route', area: ROUTES_AREA/)
-  assert.match(source, /TITLEBAR_AREAS\.right/)
+  assert.match(source, /area: STATUSBAR_RIGHT/)
+  assert.match(source, /toggleLabel: 'FluidMusic player'/)
 })
 
 test('content scrolls above ONE persistent bottom bar; the overview never duplicates controls', () => {
-  const media = fn('MediaPage', 'PlayerPopover')
+  const media = fn('MediaPage', 'overlayRect')
   const order = [media.indexOf('TopNavigation'), media.indexOf('fluid-content'), media.indexOf('BottomTransport')]
   assert.ok(order.every(at => at >= 0), 'header, scrolling content and persistent bar all render')
   assert.ok(order[0] < order[1] && order[1] < order[2], 'bar is the last grid region, outside the scroll body')
@@ -70,4 +71,15 @@ test('geometry follows the contract: compact header, small titles, bounded Orbit
   assert.match(css, /\.fluid-bottom-right \.fluid-volume\{width:100%\}/, 'narrow bar volume fills its row')
   assert.match(css, /\.fluid-row-title\{[^}]*text-overflow:ellipsis/, 'long titles truncate safely')
   assert.doesNotMatch(css, /font-size:clamp\(25px,3\.4cqw,46px\)/, 'website-sized hero title retired')
+})
+
+test('Library uses a descriptive four-section navigator and keeps setup out of content', () => {
+  assert.match(source, /const LIBRARY_SECTIONS = \[/)
+  for (const text of ['Account playlists', 'Files and folders', 'Saved by you', 'Recent listens']) assert.match(source, new RegExp(text))
+  assert.match(source, /className: 'fluid-library-nav'/)
+  assert.match(source, /className: 'fluid-library-stage'/)
+  assert.match(source, /Spotify playlists/)
+  assert.match(source, /Listening history/)
+  const media = fn('MediaPage', 'overlayRect')
+  assert.doesNotMatch(media, /h\(Notice/, 'generic backend errors stay in Settings and Recovery')
 })

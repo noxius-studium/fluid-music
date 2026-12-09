@@ -55,8 +55,6 @@ DOCS_ALLOWLIST = (
 )
 DOCS_IMAGE_ALLOWLIST = (
     "docs/images/fluidmusic-workspace.png",
-    "docs/images/fluidmusic-youtube-download.png",
-    "docs/images/fluidmusic-titlebar-player.png",
     "docs/images/fluidmusic-mobile.png",
 )
 FORBIDDEN_PARTS = (".env", ".sqlite", ".db", ".pem", ".key", ".p12", ".pfx", "__pycache__", "node_modules", ".git", "plugin-data")
