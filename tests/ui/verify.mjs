@@ -40,10 +40,15 @@ try {
   await page.locator('.fluid-now-band').waitFor()
   const floating = page.locator('.fluid-floating-player')
   await floating.waitFor()
-  const overlayLayer = page.locator('.fluid-overlay-layer')
-  assert.equal(await overlayLayer.getAttribute('popover'), 'manual')
-  assert.equal(await overlayLayer.evaluate((el) => el.matches(':popover-open')), true, 'one shared player layer is promoted above Hermes')
-  assert.notEqual(await overlayLayer.evaluate((el) => getComputedStyle(el.parentElement).display), 'none', 'the plugin-owned layer keeps its React event owner visible')
+  const engineRuntime = page.locator('.fluid-engine-runtime')
+  const engineRuntimeRect = await engineRuntime.evaluate((el) => {
+    const rect = el.getBoundingClientRect()
+    const style = getComputedStyle(el)
+    return { x: rect.x, width: rect.width, height: rect.height, opacity: style.opacity, pointerEvents: style.pointerEvents }
+  })
+  assert.ok(engineRuntimeRect.x < 0 && engineRuntimeRect.width === 400 && engineRuntimeRect.height === 225, JSON.stringify(engineRuntimeRect))
+  assert.equal(engineRuntimeRect.opacity, '0')
+  assert.equal(engineRuntimeRect.pointerEvents, 'none')
   const initial = await floating.evaluate((el) => {
     const rect = el.getBoundingClientRect()
     return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
@@ -85,7 +90,7 @@ try {
   const dragged = await floating.boundingBox()
   assert.ok(Math.abs(dragged.x - initial.x) >= 10 || Math.abs(dragged.y - initial.y) >= 10, `dragging persists a new viewport-clamped position: ${JSON.stringify({ initial, dragged, dragDx, dragDy })}`)
   assert.equal(await floating.isVisible(), true, 'dragging never hides the player')
-  assert.equal(await overlayLayer.evaluate((el) => el.matches(':popover-open')), true, 'dragging keeps the shared player layer open')
+  assert.equal(await floating.isVisible(), true, 'dragging keeps the floating menu visible')
 
   const handle = await floating.locator('.fluid-player-resize').boundingBox()
   assert.ok(handle)
@@ -123,26 +128,15 @@ try {
   await page.evaluate(() => window.fixture.selectYouTube())
   const download = popup.getByRole('button', { name: 'Download YouTube sample locally' })
   await download.waitFor({ state: 'visible' })
-  const videoWrap = popup.locator('.fluid-youtube-frame-wrap')
+  const videoWrap = engineRuntime.locator('.fluid-youtube-frame-wrap')
   const initiallyHiddenEngine = await videoWrap.evaluate((el) => {
     const rect = el.getBoundingClientRect()
     const style = getComputedStyle(el)
-    return { x: rect.x, width: rect.width, height: rect.height, opacity: style.opacity, display: style.display }
+    return { width: rect.width, height: rect.height, display: style.display }
   })
-  assert.ok(initiallyHiddenEngine.x < 0 && initiallyHiddenEngine.width >= 400 && initiallyHiddenEngine.height >= 225, JSON.stringify(initiallyHiddenEngine))
-  assert.equal(initiallyHiddenEngine.opacity, '0', 'new YouTube selections hide pixels without collapsing the engine')
+  assert.ok(initiallyHiddenEngine.width >= 400 && initiallyHiddenEngine.height >= 225, JSON.stringify(initiallyHiddenEngine))
   assert.notEqual(initiallyHiddenEngine.display, 'none')
-  await popup.getByRole('button', { name: 'Show video', exact: true }).click()
-  assert.equal(await videoWrap.isVisible(), true)
-  await popup.getByRole('button', { name: 'Hide video', exact: true }).click()
-  const hiddenEngine = await videoWrap.evaluate((el) => {
-    const rect = el.getBoundingClientRect()
-    const style = getComputedStyle(el)
-    return { x: rect.x, width: rect.width, height: rect.height, opacity: style.opacity, display: style.display }
-  })
-  assert.ok(hiddenEngine.x < 0 && hiddenEngine.width >= 400 && hiddenEngine.height >= 225, JSON.stringify(hiddenEngine))
-  assert.equal(hiddenEngine.opacity, '0')
-  assert.notEqual(hiddenEngine.display, 'none')
+  assert.equal(await popup.getByRole('button', { name: /Show video|Hide video/ }).count(), 0, 'menus never own or remount the static engine')
 
   const invariant = await page.evaluate(() => {
     const c = window.fixture.controller

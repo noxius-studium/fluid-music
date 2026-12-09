@@ -70,7 +70,7 @@ function MiniControlBar({ controller, playing, onToggle, disabled = false }) {
   )
 }
 
-function YouTubeTransport({ controller, frameRef, item }) {
+function YouTubeTransport({ controller, frameRef, item, controls = true }) {
   const [playing, setPlaying] = useState(false)
   const [ready, setReady] = useState(false)
   const readyRef = useRef(false)
@@ -127,7 +127,7 @@ function YouTubeTransport({ controller, frameRef, item }) {
     }, 500)
     return () => { live = false; window.removeEventListener('message', receive); clearInterval(handshake); controller.setYouTubeCommandSink(null) }
   }, [videoId, frameRef])
-  return h(MiniControlBar, { controller, playing: playing && ready, disabled: !ready, onToggle: () => void controller.toggle() })
+  return controls ? h(MiniControlBar, { controller, playing: playing && ready, disabled: !ready, onToggle: () => void controller.toggle() }) : null
 }
 
 function OwnedWatchSurface({ controller, item, capability, controlRef }) {
@@ -159,6 +159,24 @@ function OwnedWatchSurface({ controller, item, capability, controlRef }) {
   })
 }
 
+function PersistentYouTubeEngine({ controller }) {
+  const queue = useValue(controller.queue)
+  const at = useValue(controller.index)
+  const youtubeState = useValue(controller.youtube)
+  const item = queue[at]
+  const embedUrl = youtubeEmbedUrl(item)
+  const frameRef = useRef(null)
+  const watchControlRef = useRef(null)
+  if (!embedUrl) return null
+  const watching = youtubeState.engine === 'watch'
+  return h('section', { className: 'fluid-youtube-engine', 'aria-hidden': true },
+    h('div', { className: 'fluid-youtube-frame-wrap' },
+      watching
+        ? h(OwnedWatchSurface, { controller, item, capability: controller.youtubeWatchCapability(), controlRef: watchControlRef })
+        : h(EmbeddedYouTubeFrame, { key: `${item.id}-${youtubeState.reloadToken || 0}`, controller, item, title: item.title || 'YouTube video', frameRef })),
+    !watching && h(YouTubeTransport, { controller, frameRef, item, controls: false }))
+}
+
 function MiniPlayer({ controller }) {
   const queue = useValue(controller.queue)
   const at = useValue(controller.index)
@@ -166,39 +184,22 @@ function MiniPlayer({ controller }) {
   const status = useValue(controller.status)
   const progress = useValue(controller.progress)
   const youtubeState = useValue(controller.youtube)
-  const videoHidden = useValue(controller.youtubeVideoHidden)
   const item = queue[at]
   const capabilities = mediaCapabilities(item)
   const display = item?.source === 'spotify' && spotify.title
     ? { ...item, title: spotify.title, subtitle: spotify.subtitle, artwork: spotify.artwork }
     : item
   const embedUrl = youtubeEmbedUrl(item)
-  const youtubeFrameRef = useRef(null)
-  const watchControlRef = useRef(null)
   if (embedUrl) {
-    const watching = youtubeState.engine === 'watch'
     return h(
       'section',
-      { className: `fluid-mini-player fluid-youtube-player${videoHidden ? ' fluid-video-collapsed' : ''}`, 'aria-label': 'FluidMusic YouTube player' },
-      h('div', { className: `fluid-mini-details${videoHidden ? ' fluid-video-hidden' : ''}` },
+      { className: 'fluid-mini-player fluid-youtube-player fluid-youtube-controls-only', 'aria-label': 'FluidMusic YouTube controls' },
+      h('div', { className: 'fluid-mini-details' },
         h('div', { className: 'fluid-mini-summary' },
           h(Artwork, { item: display, className: 'fluid-mini-art' }),
           h('div', { className: 'fluid-row-copy' },
             h('h2', { className: 'fluid-mini-title' }, display?.title || 'YouTube video'),
-            h('p', { className: 'fluid-mini-subtitle' }, display?.subtitle || 'YouTube'),
-          ),
-          h('button', {
-            type: 'button', className: 'fluid-video-toggle',
-            'aria-pressed': videoHidden, onClick: () => controller.toggleYouTubeVideo(),
-          }, videoHidden ? 'Show video' : 'Hide video'),
-        ),
-        h('div', { className: 'fluid-youtube-stage' },
-          h('div', { className: 'fluid-youtube-frame-wrap' },
-            watching
-              ? h(OwnedWatchSurface, { controller, item, capability: controller.youtubeWatchCapability(), controlRef: watchControlRef })
-              : h(EmbeddedYouTubeFrame, { key: `${item.id}-${youtubeState.reloadToken || 0}`, controller, item, title: display?.title || 'YouTube video', frameRef: youtubeFrameRef }),
-          ),
-        ),
+            h('p', { className: 'fluid-mini-subtitle' }, display?.subtitle || 'YouTube'))),
         youtubeState.status === 'switching' && h('p', { className: 'fluid-muted', role: 'status' }, 'Switching player…'),
         youtubeState.status === 'error' && youtubeState.error && h('p', { className: 'fluid-error', role: 'alert' }, youtubeState.error),
         youtubeState.status === 'error' && h('div', { className: 'fluid-actions' },
@@ -207,9 +208,7 @@ function MiniPlayer({ controller }) {
           youtubeState.fallbackEligible && h(WorkspaceButton, { onClick: () => controller.attemptYouTubeWatchFallback() }, 'Try watch fallback'),
           h(WorkspaceButton, { onClick: () => void controller.next() }, 'Skip')),
       ),
-      watching
-        ? h(MiniControlBar, { controller, playing: Boolean(youtubeState.playing), onToggle: () => void controller.toggle() })
-        : h(YouTubeTransport, { controller, frameRef: youtubeFrameRef, item }),
+      h(MiniControlBar, { controller, playing: Boolean(youtubeState.playing), disabled: youtubeState.status === 'closed', onToggle: () => void controller.toggle() }),
     )
   }
   return h(

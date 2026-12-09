@@ -114,14 +114,17 @@ const ctx = {
 plugin.register(ctx)
 const route = contributions.find((entry) => entry.area === 'routes')
 const statusbar = contributions.find((entry) => entry.area === 'statusBar.right')
-const runtime = contributions.find((entry) => entry.area === 'titleBar.right')
+const engine = contributions.find((entry) => entry.area === 'titleBar.right')
+
 const controller = route.render().props.controller
 const workspace = createRoot(document.getElementById('workspace'))
 const statusbarRoot = createRoot(document.getElementById('statusbar'))
-const runtimeRoot = createRoot(document.getElementById('overlay'))
+const engineRoot = createRoot(document.getElementById('overlay'))
+
 workspace.render(route.render())
 statusbarRoot.render(statusbar.render())
-runtimeRoot.render(runtime.render())
+engineRoot.render(engine.render())
+
 window.fixture = {
   faults,
   controller,
@@ -136,7 +139,8 @@ window.fixture = {
   dispose: () => {
     workspace.unmount()
     statusbarRoot.unmount()
-    runtimeRoot.unmount()
+    engineRoot.unmount()
+
     disposers.forEach((fn) => fn())
   },
   seed: () => {

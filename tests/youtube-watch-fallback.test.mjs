@@ -157,12 +157,13 @@ test('a new transition resets the engine and the bounded attempt budget', async 
   } finally { harness.restore() }
 })
 
-test('the player surface renders exactly one engine and disposes the owned view', () => {
+test('the static engine surface renders exactly one engine and disposes the owned view', () => {
+  const engine = source.slice(source.indexOf('function PersistentYouTubeEngine('), source.indexOf('function MiniPlayer('))
   const mini = source.slice(source.indexOf('function MiniPlayer('))
-  assert.ok(/watching\s*\?\s*h\(OwnedWatchSurface/.test(mini), 'either the owned watch surface or the embed frame, never both')
-  assert.ok(/:\s*h\(EmbeddedYouTubeFrame/.test(mini))
+  assert.ok(/watching\s*\?\s*h\(OwnedWatchSurface/.test(engine), 'either the owned watch surface or the embed frame, never both')
+  assert.ok(/:\s*h\(EmbeddedYouTubeFrame/.test(engine))
   assert.ok(/Try watch fallback/.test(mini), 'the fallback is an explicit user action')
-  const surface = source.slice(source.indexOf('function OwnedWatchSurface('), source.indexOf('function MiniPlayer('))
+  const surface = source.slice(source.indexOf('function OwnedWatchSurface('), source.indexOf('function PersistentYouTubeEngine('))
   assert.ok(/dispose/.test(surface), 'owned view resources are disposed on unmount')
   assert.ok(/engine: 'watch'/.test(surface), 'watch reports are engine-tagged for fencing')
   assert.ok(!surface.includes('executeJavaScriptIn') && !surface.includes('openOrFocus'), 'no Browser scripting or focused-chat takeover')

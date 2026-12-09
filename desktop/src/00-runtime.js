@@ -25,6 +25,7 @@ const resolveSdk = namespace => {
   if (sdk.STATUSBAR_AREAS?.right == null) missing.push('STATUSBAR_AREAS.right')
   if (sdk.TITLEBAR_AREAS?.right == null) missing.push('TITLEBAR_AREAS.right')
 
+
   const optional = {
     button: typeof sdk.Button === 'function',
     navigate: typeof sdk.host?.navigate === 'function',
@@ -44,6 +45,7 @@ const host = SDK.host
 const ROUTES_AREA = SDK.ROUTES_AREA
 const STATUSBAR_RIGHT = SDK.STATUSBAR_AREAS?.right
 const TITLEBAR_RIGHT = SDK.TITLEBAR_AREAS?.right
+
 const Button = SDK.Button
 const HOST_NAVIGATE = SDK_OPTIONAL.navigate ? SDK.host.navigate.bind(SDK.host) : null
 

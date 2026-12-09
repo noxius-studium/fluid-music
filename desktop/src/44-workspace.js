@@ -407,34 +407,27 @@ function ScrollingTitle({ text, className = '', strong = false }) {
       scroll && h('span', { 'aria-hidden': true }, value)))
 }
 
-function useTopLayerNode() {
+function useVisibleRuntimeNode() {
   const [node, setNode] = useState(null)
   useEffect(() => {
     if (!node) return undefined
-    const hiddenOwners = []
+    const ownerStyles = []
     for (let owner = node.parentElement; owner && owner !== document.body; owner = owner.parentElement) {
-      if (getComputedStyle(owner).display !== 'none') continue
-      hiddenOwners.push({ owner, value: owner.style.getPropertyValue('display'), priority: owner.style.getPropertyPriority('display') })
-      owner.style.setProperty('display', 'contents', 'important')
+      const computed = getComputedStyle(owner)
+      if (computed.display === 'none') {
+        ownerStyles.push({ owner, property: 'display', value: owner.style.getPropertyValue('display'), priority: owner.style.getPropertyPriority('display') })
+        owner.style.setProperty('display', 'contents', 'important')
+      }
+      if (computed.pointerEvents === 'none') {
+        ownerStyles.push({ owner, property: 'pointer-events', value: owner.style.getPropertyValue('pointer-events'), priority: owner.style.getPropertyPriority('pointer-events') })
+        owner.style.setProperty('pointer-events', 'auto', 'important')
+      }
     }
-    const restoreOwners = () => hiddenOwners.forEach(({ owner, value, priority }) => {
-      if (value) owner.style.setProperty('display', value, priority)
-      else owner.style.removeProperty('display')
+    const restoreOwners = () => ownerStyles.forEach(({ owner, property, value, priority }) => {
+      if (value) owner.style.setProperty(property, value, priority)
+      else owner.style.removeProperty(property)
     })
-    if (!node.showPopover) return () => {
-      restoreOwners()
-    }
-    try {
-      if (!node.matches(':popover-open')) node.showPopover()
-    } catch {
-      node.removeAttribute('popover')
-    }
-    return () => {
-      try {
-        if (node.matches(':popover-open')) node.hidePopover()
-      } catch {}
-      restoreOwners()
-    }
+    return restoreOwners
   }, [node])
   return [node, setNode]
 }
@@ -558,10 +551,8 @@ function FloatingPlayerOverlay({ controller }) {
   )
 }
 
-function PersistentPlayerPanel({ controller }) {
-  const docked = useValue(controller.overlayDocked)
+function PlayerMenuPanel({ controller, docked }) {
   const pinned = useValue(controller.overlayPinned)
-  const opened = useValue(controller.overlayOpen)
   const width = useValue(controller.overlayWidth)
   const storedPosition = useValue(controller.overlayPosition)
   const panelRef = useRef(null)
@@ -576,10 +567,9 @@ function PersistentPlayerPanel({ controller }) {
     : openUp
       ? { width: `${popupWidth}px`, left: `${popupX}px`, bottom: `${viewportHeight - rect.y + 8}px`, maxHeight: `${Math.max(180, rect.y - 8)}px` }
       : { width: `${popupWidth}px`, left: `${popupX}px`, top: `${rect.y + 68}px`, maxHeight: `${Math.max(180, viewportHeight - rect.y - 76)}px` }
-  const hiddenStyle = { width: `${popupWidth}px`, left: '-200vw', top: '0px', maxHeight: `${Math.max(360, viewportHeight - 16)}px` }
 
   useEffect(() => {
-    if (!opened || pinned) return undefined
+    if (pinned) return undefined
     const dismiss = event => {
       if (event.type === 'keydown' && event.key !== 'Escape') return
       const target = event.target
@@ -592,16 +582,15 @@ function PersistentPlayerPanel({ controller }) {
       document.removeEventListener('keydown', dismiss)
       document.removeEventListener('pointerdown', dismiss)
     }
-  }, [opened, pinned, controller])
+  }, [pinned, controller])
 
   return h('section', {
     ref: panelRef,
     className: 'fluid-player-popup',
-    'data-open': opened ? 'true' : 'false',
-    style: opened ? visibleStyle : hiddenStyle,
-    role: opened ? 'dialog' : undefined,
-    'aria-label': opened ? 'FluidMusic Now Playing' : undefined,
-    'aria-hidden': opened ? undefined : 'true',
+    'data-mode': docked ? 'docked' : 'floating',
+    style: visibleStyle,
+    role: 'dialog',
+    'aria-label': `FluidMusic Now Playing · ${docked ? 'docked' : 'floating'}`,
   },
     h('header', { className: 'fluid-popup-header', 'aria-label': 'FluidMusic destinations' },
       h('div', { className: 'fluid-popup-actions' },
@@ -612,15 +601,30 @@ function PersistentPlayerPanel({ controller }) {
   )
 }
 
-function PlayerOverlayLayer({ controller }) {
-  const [, setLayerNode] = useTopLayerNode()
-  return h('div', { ref: setLayerNode, popover: 'manual', className: 'fluid-overlay-layer' },
-    h(FloatingPlayerOverlay, { controller }),
-    h(PersistentPlayerPanel, { controller }))
+function FloatingPlayerMenu({ controller }) {
+  const docked = useValue(controller.overlayDocked)
+  const opened = useValue(controller.overlayOpen)
+  return !docked && opened ? h(PlayerMenuPanel, { controller, docked: false }) : null
+}
+
+function DockedPlayerMenu({ controller }) {
+  const docked = useValue(controller.overlayDocked)
+  const opened = useValue(controller.overlayOpen)
+  return docked && opened ? h(PlayerMenuPanel, { controller, docked: true }) : null
+}
+
+function PersistentEngineSurface({ controller }) {
+  const [, setEngineNode] = useVisibleRuntimeNode()
+  return h('div', { ref: setEngineNode, className: 'fluid-engine-runtime' }, h(PersistentYouTubeEngine, { controller }))
 }
 
 function StatusBarPlayerSurface({ controller }) {
-  return h('div', { className: 'fluid-status-surface' }, h(DockedStatusPlayer, { controller }))
+  const [, setUiNode] = useVisibleRuntimeNode()
+  return h('div', { ref: setUiNode, className: 'fluid-status-surface' },
+    h(DockedStatusPlayer, { controller }),
+    h(FloatingPlayerOverlay, { controller }),
+    h(FloatingPlayerMenu, { controller }),
+    h(DockedPlayerMenu, { controller }))
 }
 
 export default {
@@ -648,7 +652,7 @@ export default {
     }
     const controller = createController(ctx, { watchCapability: youTubeWatchCapability(SDK) })
     ctx.register({ id: 'media-route', area: ROUTES_AREA, data: { path: ROUTE }, render: () => h(MediaPage, { controller }) })
-    ctx.register({ id: 'fluid-music-runtime', area: TITLEBAR_RIGHT, order: 999, render: () => h(PlayerOverlayLayer, { controller }) })
+    ctx.register({ id: 'fluid-music-engine', area: TITLEBAR_RIGHT, order: 999, render: () => h(PersistentEngineSurface, { controller }) })
     ctx.register({ id: 'fluid-music-player', area: STATUSBAR_RIGHT, order: 18, render: () => h(StatusBarPlayerSurface, { controller }), data: { toggleLabel: 'FluidMusic player' } })
   },
 }

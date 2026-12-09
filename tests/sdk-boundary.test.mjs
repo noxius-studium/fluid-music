@@ -30,6 +30,7 @@ const completeSdk = {
   STATUSBAR_AREAS: { right: 'statusBar.right' },
   TITLEBAR_AREAS: { right: 'titleBar.right' },
 
+
 }
 
 test('a complete SDK namespace is compatible with no missing exports', () => {
@@ -107,8 +108,8 @@ test('the existing status-bar contribution is required and navigation remains op
   assert.deepEqual(resolveSdk({ ...completeSdk, STATUSBAR_AREAS: {} }).missing, ['STATUSBAR_AREAS.right'])
   assert.equal(resolveSdk({ ...completeSdk, TITLEBAR_AREAS: {} }).compatible, false)
   assert.deepEqual(resolveSdk({ ...completeSdk, TITLEBAR_AREAS: {} }).missing, ['TITLEBAR_AREAS.right'])
-  assert.ok(source.includes("render: () => h(StatusBarPlayerSurface, { controller })"), 'the existing status contribution owns docked controls')
-  assert.ok(source.includes("render: () => h(PlayerOverlayLayer, { controller })"), 'the always-mounted titlebar contribution owns the persistent engine')
+  assert.ok(source.includes("render: () => h(StatusBarPlayerSurface, { controller })"), 'the existing status contribution owns interactive menus')
+  assert.ok(source.includes("render: () => h(PersistentEngineSurface, { controller })"), 'the titlebar contribution owns only the static engine')
   assert.ok(source.includes("data: { toggleLabel: 'FluidMusic player' }"), 'native visibility metadata remains on the one status item')
   assert.ok(source.includes('HOST_NAVIGATE?.(ROUTE)'), 'navigation is feature-detected')
 })
