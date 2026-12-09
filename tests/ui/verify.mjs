@@ -172,6 +172,11 @@ try {
   await floating.waitFor({ state: 'detached' })
   const docked = page.locator('#statusbar .fluid-status-player')
   await docked.waitFor()
+  const dockedPlacement = await docked.evaluate((el) => {
+    const style = getComputedStyle(el)
+    return { position: style.position, right: style.right, bottom: style.bottom, height: el.getBoundingClientRect().height }
+  })
+  assert.deepEqual(dockedPlacement, { position: 'fixed', right: '12px', bottom: '36px', height: 32 }, 'docked player is locked outside the reorderable host bar')
   for (const name of ['Play', 'Next', 'Mute', 'Close FluidMusic controls', 'Undock FluidMusic']) {
     assert.equal(await docked.getByRole('button', { name, exact: true }).count(), 1, name)
   }

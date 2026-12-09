@@ -59,4 +59,8 @@ test('controller persists dock, pin, popup state, bounded width and position', (
 test('docked status bar includes title, transport, stable volume, menu, and explicit Undock', () => {
   const docked = source.slice(source.indexOf('function DockedStatusPlayer('), source.indexOf('function FloatingPlayerOverlay('))
   for (const token of ['fluid-status-title','controller.toggle()','controller.next()','fluid-status-mute','fluid-status-volume','Controls','controller.toggleOverlay()','Undock']) assert.ok(docked.includes(token), token)
+  assert.match(docked, /className: 'fluid-status-player fluid-independent-dock'/)
+  assert.match(docked, /onPointerDown: isolate/)
+  assert.match(source, /\.fluid-status-player\{position:fixed;z-index:2147483000;right:12px;bottom:36px/)
+  assert.match(source, /\.fluid-status-surface\{display:block;width:0;height:0/)
 })

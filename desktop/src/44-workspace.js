@@ -444,7 +444,19 @@ function DockedStatusPlayer({ controller }) {
   const title = item?.source === 'spotify' && spotify.title ? spotify.title : item?.title || 'Nothing playing'
   const playing = ['playing', 'loading'].includes(status)
   if (!docked) return null
-  return h('div', { className: 'fluid-status-player', 'aria-label': 'FluidMusic controls' },
+  const isolate = event => event.stopPropagation()
+  return h('div', {
+    className: 'fluid-status-player fluid-independent-dock',
+    'aria-label': 'FluidMusic docked controls',
+    draggable: false,
+    'data-overlay-no-drag': '',
+    onPointerDown: isolate,
+    onPointerMove: isolate,
+    onPointerUp: isolate,
+    onPointerCancel: isolate,
+    onMouseDown: isolate,
+    onClick: isolate,
+  },
     h(ScrollingTitle, { className: 'fluid-status-title', text: title }),
     h(Action, { compact: true, kind: playing ? 'pause' : 'play', label: playing ? 'Pause' : 'Play', disabled: !mediaCapabilities(item).play, onClick: () => void controller.toggle() }),
     h(Action, { compact: true, kind: 'next', label: 'Next', disabled: !mediaCapabilities(item).next, onClick: () => void controller.next() }),
@@ -563,7 +575,7 @@ function PlayerMenuPanel({ controller, docked }) {
   const openUp = rect.y >= 280
   const popupX = Math.max(8, Math.min(viewportWidth - popupWidth - 8, rect.x + width - popupWidth))
   const visibleStyle = docked
-    ? { width: `${popupWidth}px`, right: '8px', bottom: '38px', maxHeight: `${Math.max(180, viewportHeight - 54)}px` }
+    ? { width: `${popupWidth}px`, right: '12px', bottom: '76px', maxHeight: `${Math.max(180, viewportHeight - 92)}px` }
     : openUp
       ? { width: `${popupWidth}px`, left: `${popupX}px`, bottom: `${viewportHeight - rect.y + 8}px`, maxHeight: `${Math.max(180, rect.y - 8)}px` }
       : { width: `${popupWidth}px`, left: `${popupX}px`, top: `${rect.y + 68}px`, maxHeight: `${Math.max(180, viewportHeight - rect.y - 76)}px` }
