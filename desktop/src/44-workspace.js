@@ -468,7 +468,7 @@ function FloatingArtworkButton({ controller, item, playing, disabled }) {
   const [failed, setFailed] = useState(false)
   return h('button', {
     type: 'button', className: 'fluid-floating-play', 'data-overlay-no-drag': '',
-    'data-artwork': Boolean(art && loaded && !failed), disabled,
+    'data-artwork': Boolean(art && loaded && !failed), 'data-playing': playing, disabled,
     onClick: () => void controller.toggle(), 'aria-label': playing ? 'Pause' : 'Play', title: playing ? 'Pause' : 'Play',
   },
     art && !failed && h('img', { src: art, alt: '', draggable: false, referrerPolicy: 'no-referrer',
@@ -568,6 +568,7 @@ function FloatingPlayerOverlay({ controller, onGeometryChange }) {
     h('div', { className: 'fluid-floating-bar', onPointerDown: beginDrag, onPointerMove: moveDrag, onPointerUp: endDrag, onPointerCancel: endDrag },
       h('span', { className: 'fluid-player-grip', 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i'), h('i'), h('i')),
       h(FloatingArtworkButton, { key: display?.artwork || display?.favicon || 'no-artwork', controller, item: display, playing, disabled: !mediaCapabilities(item).play || (item?.source === 'youtube' && !youtube.ready) }),
+      h('button', { type: 'button', className: 'fluid-floating-next', 'data-overlay-no-drag': '', disabled: !mediaCapabilities(item).next, onClick: () => void controller.next(), 'aria-label': 'Next', title: 'Next' }, h(Icon, { kind: 'next' })),
       h('button', { type: 'button', className: 'fluid-now-playing', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened },
         h(ScrollingTitle, { strong: true, text: display?.title || 'Nothing playing' }),
         (display?.subtitle || item) && h('small', {}, display?.subtitle || sourceLabel(item))),

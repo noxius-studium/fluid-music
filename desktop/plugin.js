@@ -932,6 +932,15 @@ const RADIO_PRESETS = [
 .fluid-art-play-icon{position:relative;z-index:1;display:grid;place-items:center;pointer-events:none}
 .fluid-floating-play[data-artwork=true] .fluid-art-play-icon{width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--ui-bg-elevated) 90%,transparent);color:var(--ui-text-primary)}
 .fluid-art-play-icon svg{width:18px;height:18px}
+.fluid-floating-next{display:grid;place-items:center;flex:none;width:26px;height:32px;padding:4px;border:0;border-radius:50%;background:transparent;color:var(--ui-text-secondary);cursor:pointer}
+.fluid-floating-next:hover:not(:disabled){background:color-mix(in srgb,var(--ui-accent) 12%,var(--ui-bg-elevated));color:var(--ui-text-primary)}
+.fluid-floating-next:disabled{opacity:.4;cursor:default}.fluid-floating-next svg{width:17px;height:17px;pointer-events:none}
+.fluid-floating-play[data-artwork=true] img{animation:fluid-artwork-turn 18s linear infinite;animation-play-state:paused}
+.fluid-floating-play[data-artwork=true][data-playing=true] img{animation-play-state:running}
+.fluid-floating-play[data-artwork=false][data-playing=true]:not(:disabled){animation:fluid-play-breathe 2.8s ease-in-out infinite}
+.fluid-floating-micro .fluid-floating-bar{gap:4px}.fluid-floating-micro .fluid-floating-next{width:22px;padding:3px}
+@keyframes fluid-artwork-turn{to{transform:rotate(360deg)}}
+@keyframes fluid-play-breathe{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ui-accent) 0%,transparent)}50%{box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-accent) 22%,transparent)}}
 /* Now Playing keeps the approved artwork/metadata, seek, transport, download hierarchy. */
 .fluid-popup-body .fluid-mini-body,.fluid-popup-body .fluid-mini-details{padding:12px 14px;overflow:visible}
 .fluid-popup-body .fluid-mini-summary{display:flex;align-items:center;gap:12px;margin:0}
@@ -6258,7 +6267,7 @@ function FloatingArtworkButton({ controller, item, playing, disabled }) {
   const [failed, setFailed] = useState(false)
   return h('button', {
     type: 'button', className: 'fluid-floating-play', 'data-overlay-no-drag': '',
-    'data-artwork': Boolean(art && loaded && !failed), disabled,
+    'data-artwork': Boolean(art && loaded && !failed), 'data-playing': playing, disabled,
     onClick: () => void controller.toggle(), 'aria-label': playing ? 'Pause' : 'Play', title: playing ? 'Pause' : 'Play',
   },
     art && !failed && h('img', { src: art, alt: '', draggable: false, referrerPolicy: 'no-referrer',
@@ -6358,6 +6367,7 @@ function FloatingPlayerOverlay({ controller, onGeometryChange }) {
     h('div', { className: 'fluid-floating-bar', onPointerDown: beginDrag, onPointerMove: moveDrag, onPointerUp: endDrag, onPointerCancel: endDrag },
       h('span', { className: 'fluid-player-grip', 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i'), h('i'), h('i')),
       h(FloatingArtworkButton, { key: display?.artwork || display?.favicon || 'no-artwork', controller, item: display, playing, disabled: !mediaCapabilities(item).play || (item?.source === 'youtube' && !youtube.ready) }),
+      h('button', { type: 'button', className: 'fluid-floating-next', 'data-overlay-no-drag': '', disabled: !mediaCapabilities(item).next, onClick: () => void controller.next(), 'aria-label': 'Next', title: 'Next' }, h(Icon, { kind: 'next' })),
       h('button', { type: 'button', className: 'fluid-now-playing', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened },
         h(ScrollingTitle, { strong: true, text: display?.title || 'Nothing playing' }),
         (display?.subtitle || item) && h('small', {}, display?.subtitle || sourceLabel(item))),
