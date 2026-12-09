@@ -89,6 +89,13 @@ const CSS = `
 .fluid-health-row[data-state=unavailable] .fluid-row-title{color:var(--ui-text-secondary)}
 @container fluid (max-width:580px){.fluid-health-row{grid-template-columns:1fr}.fluid-health-row>.fluid-row-actions{justify-content:flex-start;flex-wrap:wrap}}
 @container fluid (max-width:580px){.fluid-player-extras{padding:4px 0 2px}.fluid-history-filters{flex-direction:column;align-items:stretch}.fluid-bookmark-row{grid-template-columns:auto minmax(0,1fr)}.fluid-bookmark-row>.fluid-row-actions{grid-column:2;justify-content:flex-start;flex-wrap:wrap}}
+.fluid-floating-bar>.fluid-floating-play{position:relative;flex:none;overflow:hidden;isolation:isolate}
+.fluid-floating-play img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;opacity:0;pointer-events:none}
+.fluid-floating-play[data-artwork=true]{width:40px;height:40px;background:var(--ui-bg-elevated)}
+.fluid-floating-play[data-artwork=true] img{opacity:1}
+.fluid-art-play-icon{position:relative;z-index:1;display:grid;place-items:center;pointer-events:none}
+.fluid-floating-play[data-artwork=true] .fluid-art-play-icon{width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--ui-bg-elevated) 90%,transparent);color:var(--ui-text-primary)}
+.fluid-art-play-icon svg{width:18px;height:18px}
 /* Now Playing keeps the approved artwork/metadata, seek, transport, download hierarchy. */
 .fluid-popup-body .fluid-mini-body,.fluid-popup-body .fluid-mini-details{padding:12px 14px;overflow:visible}
 .fluid-popup-body .fluid-mini-summary{display:flex;align-items:center;gap:12px;margin:0}

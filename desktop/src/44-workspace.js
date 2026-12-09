@@ -462,6 +462,20 @@ function DockedStatusPlayer({ controller }) {
     h('button', { type: 'button', className: 'fluid-status-undock', onClick: () => controller.setOverlayDocked(false), 'aria-label': 'Undock FluidMusic' }, 'Undock'))
 }
 
+function FloatingArtworkButton({ controller, item, playing, disabled }) {
+  const art = item?.artwork || item?.favicon || ''
+  const [loaded, setLoaded] = useState(false)
+  const [failed, setFailed] = useState(false)
+  return h('button', {
+    type: 'button', className: 'fluid-floating-play', 'data-overlay-no-drag': '',
+    'data-artwork': Boolean(art && loaded && !failed), disabled,
+    onClick: () => void controller.toggle(), 'aria-label': playing ? 'Pause' : 'Play', title: playing ? 'Pause' : 'Play',
+  },
+    art && !failed && h('img', { src: art, alt: '', draggable: false, referrerPolicy: 'no-referrer',
+      onLoad: () => setLoaded(true), onError: () => setFailed(true) }),
+    h('span', { className: 'fluid-art-play-icon', 'aria-hidden': true }, h(Icon, { kind: playing ? 'pause' : 'play' })))
+}
+
 function FloatingPlayerOverlay({ controller, onGeometryChange }) {
   const docked = useValue(controller.overlayDocked)
   const opened = useValue(controller.overlayOpen)
@@ -553,17 +567,14 @@ function FloatingPlayerOverlay({ controller, onGeometryChange }) {
     h('button', { type: 'button', className: 'fluid-player-resize', onPointerDown: beginResize, onPointerMove: moveResize, onPointerUp: endResize, onPointerCancel: endResize, 'aria-label': 'Resize FluidMusic player' }),
     h('div', { className: 'fluid-floating-bar', onPointerDown: beginDrag, onPointerMove: moveDrag, onPointerUp: endDrag, onPointerCancel: endDrag },
       h('span', { className: 'fluid-player-grip', 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i'), h('i'), h('i')),
-      h(Artwork, { item: display, className: 'fluid-floating-art' }),
+      h(FloatingArtworkButton, { key: display?.artwork || display?.favicon || 'no-artwork', controller, item: display, playing, disabled: !mediaCapabilities(item).play || (item?.source === 'youtube' && !youtube.ready) }),
       h('button', { type: 'button', className: 'fluid-now-playing', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened },
         h(ScrollingTitle, { strong: true, text: display?.title || 'Nothing playing' }),
         (display?.subtitle || item) && h('small', {}, display?.subtitle || sourceLabel(item))),
-      h('span', { className: 'fluid-floating-eq', 'data-playing': playing, 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i')),
       h('div', { className: 'fluid-floating-actions' },
-        h('button', { type: 'button', className: 'fluid-floating-play', 'data-overlay-no-drag': '', disabled: !mediaCapabilities(item).play || (item?.source === 'youtube' && !youtube.ready), onClick: () => void controller.toggle(), 'aria-label': playing ? 'Pause' : 'Play', title: playing ? 'Pause' : 'Play' }, h(Icon, { kind: playing ? 'pause' : 'play' })),
         h('button', { type: 'button', className: 'fluid-overlay-toggle', 'data-overlay-no-drag': '', onClick: () => controller.toggleOverlay(), 'aria-expanded': opened, 'aria-label': opened ? 'Close FluidMusic controls' : 'Open FluidMusic controls' }, h('span', {}, 'Controls'), h('span', { 'aria-hidden': true }, opened ? '▾' : '▴')))),
   )
 }
-
 function PlayerMenuPanel({ controller, docked, geometry }) {
   const pinned = useValue(controller.overlayPinned)
   const width = useValue(controller.overlayWidth)
